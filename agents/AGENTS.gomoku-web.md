@@ -1,0 +1,68 @@
+# Project: Gomoku website (`dominik-skorka/gomoku-web`)
+
+## P1. Repository
+
+- Default branch: `main`. Do not rename it.
+- Dominik's laptop: Ubuntu LTS, bash-compatible shell.
+- The page of the Gomoku website: React, TypeScript, Vite, Tailwind CSS. The engines and their REST APIs are in `dominik-skorka/gomoku` (Python, the reference for the API and for the recording format) and `dominik-skorka/gomoku-rs` (Rust).
+- Follow the versions pinned in `package.json` and `pnpm-lock.yaml`; do not upgrade tooling or the lockfile only because newer releases exist.
+
+| Path | Responsibility |
+|---|---|
+| `src/game/` | Rules, game state, engine loop, difficulty levels, game files |
+| `src/components/` | Board, dialogs, panels |
+| `src/api/`, `openapi/v1.json` | API client; the types are generated from a copy of the Python API's document |
+| `src/lib/` | Configuration, texts, status line, theme |
+| `public/config/`, `public/locales/` | Servers and levels; texts in English and Polish |
+| `e2e/` | Browser tests with a stubbed API, desktop and phone |
+| `Dockerfile`, `Caddyfile`, `tools/check_image.sh` | Image that serves the page, and its check |
+| `docs/WEB_ARCHITECTURE.md` | Architecture and decisions of the page |
+
+Until sub-issue 4 of dominik-skorka/gomoku#265 a copy of the page is in `gomoku/web`, and Compose builds it from there. Change the page only here.
+
+Issues of the page that are older than this repository are in `gomoku`. Bare numbers such as `#243` in code that came from there mean its issues; in new text write `gomoku#243`.
+
+## P2. Engineering conventions
+
+- The page keeps the game state and applies the rules (ADR-1). The API stays generic: levels, their names and texts belong to the page (ADR-7).
+- Both servers must keep working, and the page must work when one of them is down (ADR-8).
+- A change of the API starts in the servers, compatibly within `v1`. Then update `openapi/v1.json` and the types (`README.md`, "API contract"). Never edit `src/api/schema.d.ts` by hand.
+- Every text shown exists in `en.json` and `pl.json`.
+- Files that a user loads and values from `localStorage` are untrusted: check them before use.
+- The recording format is shared with both CLIs; describe a change first in `packages/gomoku/docs/RECORDING.md` of `gomoku`.
+- Use the smallest coherent change that matches the existing architecture. If a change reveals significant code duplication, point it out and ask before restructuring.
+
+## P3. Checks
+
+```bash
+pnpm install --frozen-lockfile
+pnpm run gen:api
+git diff --exit-code -- src/api/schema.d.ts
+pnpm run check
+pnpm test
+pnpm run build
+pnpm exec playwright install --with-deps chromium
+pnpm run test:e2e
+```
+
+Node: the version in `.github/workflows/ci.yml`; pnpm: `packageManager` in `package.json`. If CI commands change, follow CI.
+
+- Node and pnpm are not installed on Dominik's laptop. Run them in the Playwright image whose tag matches `@playwright/test` in `package.json` (`mcr.microsoft.com/playwright:v<version>-noble`). Verify the exact command before recording it as evidence.
+- `PW_CHROMIUM_PATH` names an installed Chromium if Playwright's own cannot be downloaded.
+- If Docker, a browser or the network is unavailable, report `NOT RUN` and rely on GitHub Actions.
+
+### CI map
+
+| Workflow | Trigger | Runs |
+|---|---|---|
+| `ci.yml` | PR, push to `main`, manual | `web`: generated types, lint, type check, unit tests, build, end-to-end tests; `image`: builds and checks the container image |
+
+Required checks: read them from the live ruleset (`gh api repos/{owner}/{repo}/rulesets`) and `.github/workflows/`; verify them for the exact accepted PR head and for the merge commit.
+
+## P4. Review checklist (in addition to section 6)
+
+- Screenshots of a visible change, on desktop and phone.
+- Keyboard use, focus, labels and contrast of new controls.
+- Text missing in one language, or written in a component instead of the locale files.
+- Saved settings and games of earlier versions that no longer load.
+- Tests that depend on timing instead of on state.
