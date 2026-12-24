@@ -35,6 +35,10 @@ expect() {
   fi
   echo "ok    $1"
 }
+# The whole reply: without its handler the page would answer here too.
+[ "$(curl --silent --show-error --fail --max-time 5 "http://$address/healthz")" = ok ] ||
+  { echo "FAILED: /healthz does not answer ok" >&2; exit 1; }
+echo "ok    /healthz"
 expect / '<div id="root">'
 expect /config/config.json '"levels"'
 expect /locales/pl.json '"levels"'

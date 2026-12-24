@@ -6,6 +6,16 @@ run together (containers, edge proxy, operating, and the decisions ADR-3,
 ADR-5 and ADR-6) is described in
 [WEB_ARCHITECTURE.md of gomoku](https://github.com/dominik-skorka/gomoku/blob/master/docs/WEB_ARCHITECTURE.md).
 
+## Goals
+
+| Goal | How it is met |
+|---|---|
+| Replaceable alone | The page is one image, built, upgraded and restarted without the servers |
+| Survives failures | The game is in the browser, so a server can restart during it; one that is down only hides its engines |
+| Modern look on phone, tablet and laptop | React SPA, responsive layout, SVG board, light/dark theme |
+| Versioned | `package.json` version and Git commit in the footer and in `/version.json` |
+| Observable | `/healthz` in the container |
+
 ## Components
 
 ```mermaid

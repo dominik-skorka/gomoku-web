@@ -71,7 +71,8 @@ servers. When the API changes, export it in a checkout of `gomoku` beside this
 one, then generate the types:
 
 ```bash
-(cd ../gomoku && uv run python scripts/export_openapi.py --out ../gomoku-web/openapi/v1.json)
+(cd ../gomoku && uv run python scripts/export_openapi.py)
+cp ../gomoku/web/openapi/v1.json openapi/v1.json
 pnpm gen:api
 ```
 
@@ -87,6 +88,9 @@ a proxy that sends `/api` and `/api-rust` to the servers. Other levels or
 texts are mounted over `/srv/config` and `/srv/locales`, as directories: a
 single mounted file keeps its old content after an editor replaces it.
 `tools/check_image.sh` checks a built image, as CI does.
+
+Behind a proxy that intercepts TLS, pass its CA certificate to the build:
+`docker build --secret id=extra_ca,src=/path/to/ca.pem -t gomoku-web .`
 
 ## Issue numbers
 
