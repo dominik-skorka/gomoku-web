@@ -28,6 +28,7 @@ Issues of the page that are older than this repository are in `gomoku`. Bare num
 Skills: `prepare-release`, `publish-release`. The parent issue is dominik-skorka/gomoku-deploy#3.
 
 - Version: `version` in `package.json`; `scripts/version.sh` prints it. CI rejects a change of it in any other PR.
+- Image: a release names the image of its commit `X.Y.Z` as well. Images are never replaced or deleted. If a release fails after that, rerun its job on the same commit; after a revert the number is used up.
 - First release: 0.1.0.
 - The highest matching row decides. Before 1.0.0 an incompatible change raises MINOR; Dominik decides on 1.0.0.
 
@@ -69,7 +70,7 @@ Node: the version in `.github/workflows/ci.yml`; pnpm: `packageManager` in `pack
 
 | Workflow | Trigger | Runs |
 |---|---|---|
-| `ci.yml` | PR, push to `main`, manual | `web`: only a release changes the version (PR), generated types, lint, type check, unit tests, build, end-to-end tests; `image`: builds and checks the container image; `release` (push to `main` only, after the others): publishes a merged `chore(release): vX.Y.Z`, skips other commits |
+| `ci.yml` | PR, push to `main`, manual | `web`: only a release changes the version (PR), generated types, lint, type check, unit tests, build, end-to-end tests; `image`: builds and checks the container image; on a push to `main` only, after the others: `publish-image` publishes the checked image as `ghcr.io/dominik-skorka/gomoku-web:sha-<commit>`, `release` publishes a merged `chore(release): vX.Y.Z` and skips other commits |
 
 Required checks: read them from the live ruleset (`gh api repos/{owner}/{repo}/rulesets`) and `.github/workflows/`; verify them for the exact accepted PR head and for the merge commit.
 
