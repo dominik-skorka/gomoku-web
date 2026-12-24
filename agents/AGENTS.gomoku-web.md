@@ -22,6 +22,19 @@ The website is run by `dominik-skorka/gomoku-deploy`, which pins a commit of thi
 
 Issues of the page that are older than this repository are in `gomoku`. Bare numbers such as `#243` in code that came from there mean its issues; in new text write `gomoku#243`.
 
+### Releases
+
+Skills: `prepare-release`, `publish-release`. The parent issue is dominik-skorka/gomoku-deploy#3; nothing can be published until `ci.yml` has a job `release`.
+
+- Version: `version` in `package.json`.
+- First release: 0.1.0.
+- The highest matching row decides. Before 1.0.0 an incompatible change raises MINOR; Dominik decides on 1.0.0.
+
+| Raises | Changes |
+|---|---|
+| MINOR | New feature; changed format of `config.json` or of saved games; an API field the page did not need before |
+| PATCH | Fix, look, texts |
+
 ## P2. Engineering conventions
 
 - The page keeps the game state and applies the rules (ADR-1). The API stays generic: levels, their names and texts belong to the page (ADR-7).
