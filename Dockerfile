@@ -1,9 +1,8 @@
 # syntax=docker/dockerfile:1
 # -----------------------------------------------------------------------------
 # gomoku-web: the static React build, served by Caddy.
-# Build context: web/
 #
-#   docker build -t gomoku-web web
+#   docker build --build-arg REVISION="$(git rev-parse HEAD)" -t gomoku-web .
 # -----------------------------------------------------------------------------
 ARG NODE_VERSION=24
 ARG CADDY_VERSION=2.11
@@ -25,7 +24,7 @@ FROM caddy:${CADDY_VERSION}-alpine AS runtime
 ARG VERSION=dev
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="gomoku-web" \
-      org.opencontainers.image.source="https://github.com/dominik-skorka/gomoku" \
+      org.opencontainers.image.source="https://github.com/dominik-skorka/gomoku-web" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 COPY Caddyfile /etc/caddy/Caddyfile

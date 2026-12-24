@@ -3,3 +3,11 @@ dist
 test-results
 playwright-report
 *.log
+.git
+.github
+.agents
+.claude
+agents
+AGENTS.md
+docs
+tools
