@@ -16,7 +16,8 @@ await Promise.all([loadConfig(), loadLocale()]);
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={new QueryClient()}>
-      <App />
+      {/* This module is the main script: `/assets/index-<hash>.js` once built. */}
+      <App script={new URL(import.meta.url).pathname} />
     </QueryClientProvider>
   </StrictMode>,
 );
