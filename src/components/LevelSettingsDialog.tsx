@@ -156,12 +156,14 @@ function format(v: unknown): string {
  * One setting.  It shows the value a move uses: the level's override, or
  * the server's value (`GET /v1/brains/{name}/settings`).  A value that
  * differs from the server's is marked "changed", with the server's value
- * beside it and a button that goes back to it.
+ * beside it and a button that goes back to it.  It cannot be edited until the
+ * server has answered: its value would come in the middle of the typing.
  */
 function ParamInput({
   field,
   override,
   server,
+  pending,
   onChange,
 }: {
   field: Field;
@@ -169,6 +171,8 @@ function ParamInput({
   override: unknown;
   /** The server's value; undefined while unknown. */
   server: unknown;
+  /** The server has been asked for its value and has not answered yet. */
+  pending: boolean;
   onChange: (v: unknown | undefined) => void;
 }) {
   const id = `param-${field.path.join("-")}`;
@@ -179,8 +183,15 @@ function ParamInput({
   const commit = (v: unknown | undefined) => onChange(v === undefined || same(v, server) ? undefined : v);
 
   // Text being typed, committed when it is a valid value (empty: back to the server's).
-  const [draft, setDraft] = useState(effective === undefined ? "" : String(effective));
-  useEffect(() => setDraft(effective === undefined ? "" : String(effective)), [effective]);
+  const current = effective === undefined ? "" : String(effective);
+  const [draft, setDraft] = useState(current);
+  // Another value: shown at once, not by an effect.  That would run after the
+  // field can be edited, over what is being typed.
+  const [shown, setShown] = useState(current);
+  if (shown !== current) {
+    setShown(current);
+    setDraft(current);
+  }
 
   const box = clsx(
     "h-9 w-full rounded-lg border bg-surface-strong px-2 text-sm",
@@ -192,7 +203,8 @@ function ParamInput({
       <select
         id={id}
         className={box}
-        value={effective === undefined ? "" : String(effective)}
+        disabled={pending}
+        value={current}
         onChange={(e) => commit(e.target.value === "" ? undefined : e.target.value === "true")}
       >
         {effective === undefined && <option value="">{t.serverDefault}</option>}
@@ -216,6 +228,7 @@ function ParamInput({
         type={numeric ? "number" : "text"}
         inputMode={field.type === "integer" ? "numeric" : field.type === "number" ? "decimal" : undefined}
         className={clsx(box, invalid && "border-red-500 ring-1 ring-red-500")}
+        disabled={pending}
         placeholder={t.serverDefault}
         min={field.min}
         max={field.max}
@@ -230,7 +243,7 @@ function ParamInput({
         }}
         onBlur={() => {
           if (draft === "") commit(undefined);
-          else if (invalid) setDraft(effective === undefined ? "" : String(effective));
+          else if (invalid) setDraft(current);
         }}
       />
     );
@@ -460,6 +473,7 @@ function LevelEditor({
         field={f}
         override={overridden ? getPath(level.overrides, f.path) : undefined}
         server={server.data ? getPath({ ...defaults, ...server.data, [top]: baseline(top) }, f.path) : undefined}
+        pending={server.isPending}
         onChange={(v) => update(f.path, v)}
       />
     );
