@@ -40,6 +40,7 @@ export interface Strings
     | "fileGone"
     | "insteadOf"
     | "andMore"
+    | "aboutServer"
   > {
   toMove(side: string): string;
   isThinking(side: string): string;
@@ -65,6 +66,8 @@ export interface Strings
   insteadOf(now: string, before: string): string;
   /** After a list cut short. */
   andMore(n: number): string;
+  /** A server in "About", by its name in config.json. */
+  aboutServer(name: string): string;
   /** Label and description of a difficulty level; its id when the locale has none. */
   level(id: string): LevelText;
 }
@@ -122,6 +125,7 @@ export function compile(messages: Messages): Strings {
     fileGone: (engine) => fill(m.fileGone, { engine }),
     insteadOf: (now, before) => fill(m.insteadOf, { now, before }),
     andMore: (n) => fill(m.andMore, { n }),
+    aboutServer: (name) => fill(m.aboutServer, { name }),
     level: (id) => ({ label: levels[id]?.label ?? id, description: levels[id]?.description ?? "" }),
   };
 }
