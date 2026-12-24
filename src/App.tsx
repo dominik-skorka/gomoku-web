@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { requestMove } from "./api/client";
+import { AboutDialog } from "./components/AboutDialog";
 import { Board, type PaintedStone } from "./components/Board";
 import { Controls } from "./components/Controls";
 import { DefragPanel } from "./components/DefragPanel";
@@ -138,6 +139,7 @@ export function App({ script }: { script: string }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [loadNote, setLoadNote] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [hint, setHint] = useState<Cell | null>(null);
   const [hintLoading, setHintLoading] = useState(false);
 
@@ -145,8 +147,10 @@ export function App({ script }: { script: string }) {
   // disk being defragmented.  An open dialog counts as activity; a new game
   // ends it for good.  It never touches the game state.
   const [defrag, dispatchDefrag] = useDefrag();
-  useIdle(config.idleDefragSeconds * 1000, !state.started && defrag === null && !dialogOpen && !settingsOpen, () =>
-    dispatchDefrag({ type: "start", size: state.settings.size }),
+  useIdle(
+    config.idleDefragSeconds * 1000,
+    !state.started && defrag === null && !dialogOpen && !settingsOpen && !aboutOpen,
+    () => dispatchDefrag({ type: "start", size: state.settings.size }),
   );
   // Exit and OK remove the window with the focused button: hand focus to the
   // New game button.
@@ -377,7 +381,14 @@ export function App({ script }: { script: string }) {
       </main>
 
       <footer className="mx-auto w-full max-w-6xl px-4 pb-4 text-xs text-muted">
-        {t.version} {__APP_VERSION__} ({__GIT_SHA__})
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setAboutOpen(true)}
+          className="rounded underline decoration-line underline-offset-4 hover:text-fg hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {t.version} {__APP_VERSION__} ({__GIT_SHA__})
+        </button>
       </footer>
 
       <NewVersion script={script} hasGame={state.moves.length > 0} onLater={focusNewGame} />
@@ -390,6 +401,8 @@ export function App({ script }: { script: string }) {
         }}
         onClose={() => setResignOpen(false)}
       />
+
+      <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
 
       <LevelSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 

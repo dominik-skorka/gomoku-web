@@ -13,7 +13,7 @@ ADR-5 and ADR-6) is described in
 | Replaceable alone | The page is one image, built, upgraded and restarted without the servers |
 | Survives failures | The game is in the browser, so a server can restart during it; one that is down only hides its engines |
 | Modern look on phone, tablet and laptop | React SPA, responsive layout, SVG board, light/dark theme |
-| Versioned | `package.json` version and Git commit in the footer and in `/version.json` |
+| Versioned | `package.json` version and Git commit in the footer and in `/version.json`; "About" shows every component |
 | Observable | `/healthz` in the container |
 
 ## Components
@@ -55,6 +55,40 @@ commit would not do, because it can be `unknown` or the same for two local
 builds.  If they differ, a notice offers to refresh.  The page never reloads
 by itself: that would lose the game, which it does not keep.  Changes of
 `config.json` or the texts alone do not count as a new version.
+
+The version in the footer opens "About" (`src/components/AboutDialog.tsx`,
+`src/lib/about.ts`): the version of the website, and the version and commit
+of the page and of each server in `config.json`.  It joins two sources, each
+asked whenever the dialog opens:
+
+- **What runs.** The page knows its own build.  A server says it in `engine`
+  of `GET /v1/brains/{name}/settings`; the page asks for the first brain that
+  `GET /v1/brains` lists.  A server that is
+  down (no answer in 10 s, or a 5xx) and one that does not say what it is
+  each have a row that says so.
+- **What should run.** `/config/release.json`, the manifest of the website,
+  which gomoku-deploy owns and serves.  The page reads these fields:
+
+```json
+{
+  "version": "0.1.0-beta.1",
+  "date": "2027-01-10",
+  "components": {
+    "gomoku-rs": { "version": "0.1.0", "commits_after": 12, "revision": "<40 characters>" }
+  }
+}
+```
+
+`version` may end in `-dev`, and `date` is `null`, between releases.  A
+component has the name that its server gives in `engine`, and version
+`0.0.0` before its first release.  "0.1.0 +12" is twelve commits after
+0.1.0.  Components are compared by commit, because the Python server writes a
+pre-release in its own way (`0.6.0b1` for `0.6.0-beta.1`) and a development
+build does not know how far it is from a release.  The page has only the first 12
+characters of its own commit, so a shorter commit than that counts as
+different.  A missing manifest is answered with the page itself; that, or a
+file that does not have these fields, counts as no manifest, and "About"
+shows only what runs.
 
 The start screen has an easter egg ([gomoku#120](https://github.com/dominik-skorka/gomoku/issues/120)): left idle for
 `idleDefragSeconds` (config.json, default 30, `0` = off), the board turns
