@@ -348,5 +348,6 @@ the game in production.  The API's own contract test
 `v1`.
 
 **Limit.** Since the page has its own repository, `openapi/v1.json` is a
-copy that is updated by hand.  A check against the real servers follows with
-[gomoku#265](https://github.com/dominik-skorka/gomoku/issues/265).
+copy that is updated by hand.  CI of
+[gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy) compares it
+with both running servers (`scripts/check_contract.sh`).
