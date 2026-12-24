@@ -148,4 +148,7 @@ test("about: long names and versions do not make it scroll sideways", async ({ p
   await expect(row(page, "x".repeat(48))).toContainText("222222222222");
   await expect(row(page, "Python server")).toContainText("9".repeat(48));
   expect(await dialog(page).evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
+  // Neither column takes the whole width: the name stays in one line.
+  const name = dialog(page).getByText("Python server", { exact: true });
+  expect(await name.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(30);
 });

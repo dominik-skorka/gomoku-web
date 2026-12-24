@@ -43,7 +43,7 @@ function Link({ href, children }: { href: string | null; children: ReactNode }) 
 
 function Component({ row }: { row: Row }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-baseline gap-x-4 gap-y-0.5 py-3 wrap-anywhere">
+    <li className="grid grid-cols-[minmax(0,1fr)_fit-content(60%)] items-baseline gap-x-4 gap-y-0.5 py-3 wrap-anywhere">
       <span className="font-semibold">{row.label}</span>
       <span className="tabular-nums">
         <Link href={row.versionUrl}>{versionText(row)}</Link>
