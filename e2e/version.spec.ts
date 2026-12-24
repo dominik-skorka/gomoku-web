@@ -17,7 +17,8 @@ async function stubVersion(page: Page, reply: object | null) {
 
 const build = (entry: string) => ({ component: "web", version: "0.1.0", revision: "unknown", entry });
 
-const notice = (page: Page) => page.getByRole("status").filter({ hasText: "A new version of the page is available" });
+const notice = (page: Page) =>
+  page.getByRole("status").locator("> div", { hasText: "A new version of the page is available" });
 
 /** The user goes to another tab and comes back. */
 const comeBack = (page: Page) =>
@@ -51,6 +52,10 @@ test("new version: found on coming back to the tab; Later hides it until a still
   server.reply = build("/assets/index-newer.js");
   await comeBack(page);
   await expect(notice(page)).toBeVisible();
+  // A tap leaves the focus alone: moving it would scroll the page.
+  await notice(page).getByRole("button", { name: "Later" }).click();
+  await expect(notice(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "New game" }).filter({ visible: true }).first()).not.toBeFocused();
 });
 
 test("new version: found after 5 minutes on a visible tab; Refresh loads the page again", async ({ page }) => {
@@ -105,33 +110,16 @@ test("new version: during a game it says what is lost, and the board stays where
   await comeBack(page);
   await expect(notice(page)).toContainText("Refreshing ends the game on this page. Save it first to keep it.");
   expect(await board.boundingBox()).toEqual(place);
-  // The page is long enough to bring everything above the notice.
+  if (test.info().project.name === "desktop") {
+    // No scrollbar, which would push the board aside where it takes space (Windows).
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
+    const bar = await page.getByTestId("player-black").boundingBox();
+    const top = (await notice(page).boundingBox())?.y ?? 0;
+    expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(top);
+  }
+  // On a phone the page is long enough to bring everything above the notice.
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   const save = page.getByRole("button", { name: "Save game" }).filter({ visible: true });
   await save.click({ trial: true });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}.png` });
-});
-
-// Headless Chromium hides scrollbars; with those of Windows, which take space,
-// the notice makes the page scroll and so could push the board aside.
-test("new version: a scrollbar that the notice brings does not move the board", async ({ playwright, baseURL }) => {
-  const { executablePath } = (test.info().project.use.launchOptions ?? {}) as { executablePath?: string };
-  const browser = await playwright.chromium.launch({ executablePath, ignoreDefaultArgs: ["--hide-scrollbars"] });
-  try {
-    const page = await browser.newPage({ baseURL, locale: "en-US", viewport: { width: 1280, height: 720 } });
-    const server = await stubVersion(page, build(OWN));
-    await page.goto("/");
-    const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
-    await expect.poll(() => server.asked).toBe(1);
-    expect(await scrolls()).toBe(false);
-    const board = page.getByRole("application");
-    const place = await board.boundingBox();
-    server.reply = build("/assets/index-new.js");
-    await comeBack(page);
-    await expect(notice(page)).toBeVisible();
-    expect(await scrolls()).toBe(true);
-    expect(await board.boundingBox()).toEqual(place);
-  } finally {
-    await browser.close();
-  }
 });
