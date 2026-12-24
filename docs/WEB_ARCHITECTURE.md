@@ -1,22 +1,20 @@
 # Web architecture
 
-How the Gomoku website is built, run and operated: the browser game in
-`web/`, the REST API in `packages/gomoku-fastapi`, the same API in Rust from
-[gomoku-rs](https://github.com/dominik-skorka/gomoku-rs), and the containers in
-`deploy/` and `compose.yaml`.  Work on the website is tracked in
-[issue #82](https://github.com/dominik-skorka/gomoku/issues/82).
+How the page of the Gomoku website is built.  The servers it asks for moves
+are in [gomoku](https://github.com/dominik-skorka/gomoku) (Python) and [gomoku-rs](https://github.com/dominik-skorka/gomoku-rs) (Rust).  How all parts
+run together (containers, edge proxy, operating, and the decisions ADR-3,
+ADR-5 and ADR-6) is described in
+[WEB_ARCHITECTURE.md of gomoku](https://github.com/dominik-skorka/gomoku/blob/master/docs/WEB_ARCHITECTURE.md).
 
 ## Goals
 
 | Goal | How it is met |
 |---|---|
-| Runs on a laptop and on any host | One `compose.yaml`; the same images everywhere |
-| Modular, each part replaceable | Four images (`api`, `api-rust`, `web`, `edge`), each rebuilt, upgraded and restarted alone |
-| Survives failures | Stateless API replicas; restart policies + healthchecks + autoheal; the proxy retries another replica |
-| Scales | `docker compose up --scale api=N`; the edge balances over every replica |
-| Modern look on phone, tablet and laptop | React 19 SPA, responsive layout, SVG board, light/dark theme |
-| Versioned | SemVer per component, `/version.json` (web) and `/v1` + OpenAPI (API) |
-| Observable | `/healthz` per container, request IDs end to end, Logfire traces (see [DIAGNOSTICS](DIAGNOSTICS.md)) |
+| Replaceable alone | The page is one image, built, upgraded and restarted without the servers |
+| Survives failures | The game is in the browser, so a server can restart during it; one that is down only hides its engines |
+| Modern look on phone, tablet and laptop | React SPA, responsive layout, SVG board, light/dark theme |
+| Versioned | `package.json` version and Git commit in the footer and in `/version.json` |
+| Observable | `/healthz` in the container |
 
 ## Components
 
@@ -44,19 +42,16 @@ flowchart LR
   H -.-> R
 ```
 
-| Component | Image | Technology | Responsibility |
-|---|---|---|---|
-| `web` | `gomoku-web` | React 19, Vite 8, TypeScript 6, Tailwind CSS 4, Motion | The game UI; built once into static files served by Caddy |
-| `api` | `gomoku-api` | Python 3.14 free-threaded, FastAPI, uvicorn (`packages/gomoku-fastapi/Dockerfile`) | Asks a brain for a move (`POST /v1/move`); stateless; Numba kernels precompiled in the image |
-| `api-rust` | `gomoku-api-rust` | Rust, axum (`Dockerfile` of gomoku-rs at the commit named in `compose.yaml`) | The same API with the engines of the Rust port |
-| `edge` | `caddy` | Caddy 2.11 | The only published port: TLS (automatic certificates), `/api` and `/api-rust` routing, load balancing, security headers |
-| `autoheal` | `willfarrell/autoheal` | — | Restarts containers whose healthcheck turns `unhealthy` |
+The page is a React 19 single-page application (Vite 8, TypeScript 6,
+Tailwind CSS 4, Motion), built once into static files that Caddy serves in
+the image `gomoku-web`.  It shows the same build in its footer and in
+`GET /version.json`: the version of `package.json` and the Git commit.
 
-Inside `web`, the start screen has an easter egg (#120): left idle for
+The start screen has an easter egg ([gomoku#120](https://github.com/dominik-skorka/gomoku/issues/120)): left idle for
 `idleDefragSeconds` (config.json, default 30, `0` = off), the board turns
 into a disk being defragmented, inspired by the Windows 95/98
-defragmenter but in the site's own style (#122). It lives in
-`web/src/defrag/`: a pure, seedable simulation (`defrag.ts`) and its timers
+defragmenter but in the site's own style ([gomoku#122](https://github.com/dominik-skorka/gomoku/issues/122)). It lives in
+`src/defrag/`: a pure, seedable simulation (`defrag.ts`) and its timers
 (`useDefrag.ts`). Board only paints its colours (the `paint` prop). The
 simulation never touches the game state, so it cannot reach the grid, the
 move list or the engine. Starting a new game removes it.
@@ -83,7 +78,7 @@ sequenceDiagram
 
 ### ADR-1: Game state lives in the browser
 
-**Decision.** The browser holds the board, applies the rules (`web/src/game/`)
+**Decision.** The browser holds the board, applies the rules (`src/game/`)
 and sends the whole position to the stateless `POST /v1/move`.  The
 stateful `/v1/games` sessions stay in the API for other clients but the
 website does not use them.
@@ -127,9 +122,9 @@ spent in the game, chess-style: a human's from the start of each turn,
 an engine's only while its request is in flight, so pauses and errors do
 not count.  Undo takes the time of the undone moves back.
 
-**Saving and loading** (`web/src/game/recording.ts`) use the recording
+**Saving and loading** (`src/game/recording.ts`) use the recording
 format of the CLIs
-([RECORDING.md](../packages/gomoku/docs/RECORDING.md)), so a file goes both
+([RECORDING.md](https://github.com/dominik-skorka/gomoku/blob/master/packages/gomoku/docs/RECORDING.md)), so a file goes both
 ways: `gomoku playback` shows a game saved here, and the page shows one
 recorded by the Python or the Rust CLI.  Both happen in the browser; no
 file reaches a server.  A game can be saved at any moment, but loaded only
@@ -154,7 +149,7 @@ plays each colour and turns it into an ordinary game from its last move.
 The API's move request has no win length, so only games of five in a row
 can be played on.
 
-**Playing on with an engine of the file** (`web/src/game/fit.ts`).  The
+**Playing on with an engine of the file** (`src/game/fit.ts`).  The
 dialog offers "As in the file", and asks the servers about it when it opens.
 The engine is the same if its program (`engine.name`) and its name are.  Of
 several servers of that program one with the file's commit is taken, else the
@@ -187,8 +182,8 @@ reads at start-up:
 
 | File (repository) | Served at | Holds |
 |---|---|---|
-| `web/public/config/config.json` | `/config/config.json` | `apiBase` or `apis[]` (ADR-8), `defaultLevel`, `levels[]`: `id`, `label`, `api`, `brain`, `overrides`, `typicalSeconds` (`label`, `api`, `overrides` and `typicalSeconds` are optional) |
-| `web/public/locales/en.json`, `pl.json` | `/locales/<lang>.json` | All UI texts; level names under `levels.<id>`, for levels without a `label` |
+| `public/config/config.json` | `/config/config.json` | `apiBase` or `apis[]` (ADR-8), `defaultLevel`, `levels[]`: `id`, `label`, `api`, `brain`, `overrides`, `typicalSeconds` (`label`, `api`, `overrides` and `typicalSeconds` are optional) |
+| `public/locales/en.json`, `pl.json` | `/locales/<lang>.json` | All UI texts; level names under `levels.<id>`, for levels without a `label` |
 
 The API only receives what it always accepted: a `brain` name and
 `brain_overrides`.  The level editor (gear icon) builds its form from the
@@ -221,7 +216,7 @@ localStorage).  "Restore" drops the changes; "Export" downloads the levels in
 use as a `config.json`, to make them everyone's default.  Settings shared
 across devices wait for user accounts.
 
-**Own levels (#251).**  "Add level" copies the level on view: server, engine
+**Own levels ([gomoku#251](https://github.com/dominik-skorka/gomoku/issues/251)).**  "Add level" copies the level on view: server, engine
 and parameters.  Only own levels can be renamed and deleted.
 
 - They are stored apart from the changes, in `gomoku.ownLevels` (a list of
@@ -256,7 +251,7 @@ schemas and the effective settings (see below).
 
 **Server-only settings.**  `brain_overrides` are merged into the settings a
 brain is built from, so a free-form file path there would let any client
-make the server probe and parse arbitrary files (#113).  Settings marked
+make the server probe and parse arbitrary files ([gomoku#113](https://github.com/dominik-skorka/gomoku/issues/113)).  Settings marked
 `SERVER_ONLY` (`gomoku.settings`; today `opening_book`, also inside the
 threat brain's `fallback`, and any plug-in setting marked the same way)
 therefore keep the value the server resolved from `gomoku.toml` or the
@@ -269,8 +264,8 @@ API does not publish them, so clients never learn the server's paths.
 
 **Context.** The Rust port ([gomoku-rs](https://github.com/dominik-skorka/gomoku-rs))
 serves the same `v1` API.  Players should be able to pick engines from both
-servers, also against each other in one game (#242).  `compose.yaml` runs
-both, and the shipped `config.json` lists both (#244).
+servers, also against each other in one game ([gomoku#242](https://github.com/dominik-skorka/gomoku/issues/242)).  The
+shipped `config.json` lists both ([gomoku#244](https://github.com/dominik-skorka/gomoku/issues/244)).
 
 **Decision.** `config.json` may list several servers in `apis` instead of
 the one `apiBase`; a level names its server in `api`, and without it plays
@@ -306,11 +301,6 @@ the engine and its server.  With one server nothing looks different.
 
 **Consequences.**
 
-- `compose.yaml` pins the commit of gomoku-rs, so its engines change only with
-  a change here.  Following its `main` would change them unnoticed; a
-  published image needs a registry (#111).
-- The edge does not wait for the Rust server to be healthy: the site works
-  without it.
 - A duel of the same engine needs two levels, e.g. Medium on Rust and Hard
   on Python.
 - A server that is down only hides its own engines; a level on it keeps its
@@ -324,7 +314,7 @@ the engine and its server.  With one server nothing looks different.
 - The TypeScript types come from the Python server's OpenAPI document
   (ADR-4).  The other server has to stay compatible with it.
 
-**Validation.** `web/e2e/game.spec.ts` ("several servers"): a stub per
+**Validation.** `e2e/game.spec.ts` ("several servers"): a stub per
 server, each with its own values; `config.test.ts` and `levels.test.ts` for
 the configuration and saved changes.
 
@@ -337,170 +327,17 @@ SEO beyond one page.  Static files need no Node process in production,
 cache perfectly (hashed bundles are immutable), and roll back by switching
 an image tag.  React was chosen over Svelte for the size of its ecosystem.
 
-### ADR-3: Same origin through an edge proxy
-
-**Decision.** Caddy serves the site and proxies `/api/*` to the API and
-`/api-rust/*` to the Rust API on the same origin; uvicorn runs with
-`--root-path /api`.
-
-**Why.** No CORS configuration, one certificate, one place for security
-headers.  Caddy obtains and renews TLS certificates by itself, so moving
-from the laptop (`SITE_ADDRESS=:80`) to a domain is one variable.
-
-**Client addresses.** Both APIs count their rate limits per client, whom the
-edge names in `X-Forwarded-For`.  Caddy replaces that header when a client
-sends it.  The Rust server believes it only from private networks
-(`GOMOKU_API__TRUSTED_PROXIES` in `compose.yaml`): if Docker is set up to use
-other addresses, add them, or all players share one limit.  Another proxy in
-front of the edge needs `trusted_proxies` in the Caddyfile; keep it to that
-proxy's address, and if the address is public, add it to the Rust server's
-list too.
-
 ### ADR-4: TypeScript types generated from OpenAPI
 
-**Decision.** `web/openapi/v1.json` is exported from the running app code
-(`scripts/export_openapi.py`), and `web/src/api/schema.d.ts` is generated
-from it.  CI fails if either is stale.
+**Decision.** `openapi/v1.json` is exported from the running code of the
+Python API (`scripts/export_openapi.py` in `gomoku`), and
+`src/api/schema.d.ts` is generated from it.  CI fails if the types are stale.
 
-**Why.** An incompatible API change then breaks the web build in the same
-pull request, never the game in production.  The API's own contract test
-(`tests/test_api_contract.py`) already forbids breaking changes inside `v1`.
+**Why.** An incompatible API change then breaks the build of the page, not
+the game in production.  The API's own contract test
+(`test_api_contract.py` in `gomoku`) already forbids breaking changes inside
+`v1`.
 
-### ADR-5: Docker Compose, not Kubernetes
-
-**Decision.** One Compose file for the laptop and for a single host.
-
-**Why.** A few services do not justify a cluster's operating cost.  The
-images are plain OCI images, so moving to Kubernetes, Fly.io or Cloud Run
-later changes deployment files, not the application.
-
-**Caveat.** Docker restarts a container when its process exits, not when
-its healthcheck fails.  The `autoheal` container closes that gap; it needs
-read access to the Docker socket, which is acceptable on a single-purpose
-host.
-
-### ADR-6: Free-threaded Python in the API image
-
-**Decision.** The image runs CPython 3.14t (no GIL) installed by `uv`, and
-uvicorn's pure-Python `h11` parser.
-
-**Why.** It is the project's interpreter (`.python-version`): brains that
-probe in parallel really run in parallel.  `httptools` has not declared
-free-threading support, and importing it would turn the GIL back on.
-
-## Versioning
-
-| Component | Version source | Where to see it |
-|---|---|---|
-| Web | `web/package.json` + git revision | Page footer, `GET /version.json` |
-| API (server) | `packages/gomoku-fastapi/pyproject.toml` | `info.version` in `GET /api/openapi.json` |
-| API (contract) | URL major version `v1` (AIP-185) | `API-Version` response header, `GET /api/versions` |
-| Engines | The commit each server was built from | `engine` in `GET /api/v1/brains/{name}/settings` and under `/api-rust` |
-| Images | Build args `VERSION`, `REVISION` | OCI labels `org.opencontainers.image.version` / `.revision` |
-
-## Running it
-
-```bash
-docker compose up --build
-```
-
-Then open <http://localhost:8080>.  The API's interactive docs are at
-<http://localhost:8080/api/docs>.
-
-To serve your own plug-ins (see
-[WRITING_A_BRAIN.md](WRITING_A_BRAIN.md#on-the-website)), name them when
-building:
-
-```bash
-GOMOKU_PLUGINS=/plugins/greedy-brain docker compose up --build
-```
-
-The Rust server is built from GitHub.  To use a local checkout of gomoku-rs
-instead:
-
-```bash
-GOMOKU_RS_CONTEXT=../gomoku-rs docker compose up --build
-```
-
-Its `engine.revision` is then that path.  For the commit, with `-dirty` after
-local changes, set `GOMOKU_RS_REVISION` to the output of
-
-```bash
-git -C ../gomoku-rs describe --always --abbrev=40 --dirty --exclude '*'
-```
-
-The API image reads its own commit from the checkout while it is built.  The
-revision ends in `-dirty` if a file of the server was changed after the
-commit, and is `unknown` without Git data: in a ZIP download, in a
-`git worktree` and for `uv run gomoku-api`.  `GOMOKU_REVISION` replaces it.
-
-To take a newer engine, change the commit in `compose.yaml` (both places) and build again
-(see [Operating](#operating)).
-
-For frontend development with hot reload, run the API (from source or in
-its container) and Vite separately:
-
-```bash
-uv run gomoku-api
-```
-
-or
-
-```bash
-docker compose -f compose.yaml -f compose.dev.yaml up --build api
-```
-
-```bash
-cd web && pnpm install && pnpm dev
-```
-
-Vite proxies `/api` to `127.0.0.1:8000` exactly as Caddy does in production,
-and `/api-rust` to `127.0.0.1:8001`.  Add `api-rust` to the `docker compose`
-command above to run the Rust server there; without it the page only lacks
-its engines ([web/README.md](../web/README.md#two-api-servers)).
-
-### Configuration
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `HTTP_PORT` | `8080` | Port published on the host |
-| `SITE_ADDRESS` | `:80` | Caddy site address; a domain name enables automatic HTTPS |
-| `GOMOKU_RATE_LIMIT_DEFAULT` | `240/minute` | Per-IP limit on every endpoint of both APIs, per server and replica |
-| `GOMOKU_RATE_LIMIT_COMPUTE` | `60/minute` | Per-IP limit on `/v1/move` of both APIs, per server and replica |
-| `GOMOKU_MAX_TIME_LIMIT_S` | `10` | Upper bound on a brain's think time per request, both APIs |
-| `GOMOKU_RS_CONTEXT` | the pinned commit on GitHub | Source of the Rust server: a directory or a git URL |
-| `GOMOKU_REVISION` | the commit of the checkout; `unknown` for the web image | Revision of the API and web images |
-| `GOMOKU_RS_REVISION` | the pinned commit, or `GOMOKU_RS_CONTEXT` | Revision of the Rust server.  Every visitor can read it: set it when `GOMOKU_RS_CONTEXT` is a URL with a password or token |
-| `LOGFIRE_TOKEN` | empty | Ship traces to Logfire when set |
-| `GOMOKU_VERSION`, `GOMOKU_WEB_VERSION`, `GOMOKU_RS_VERSION` | `dev` | Image tags to run |
-
-The web UI's own settings (API address, difficulty levels, the idle
-defragmenter's delay, texts) are in
-`web/public/config/config.json` and `web/public/locales/`, mounted into the
-web container (see ADR-7): edit, then refresh the browser.  The directories
-are mounted, not single files, because a single-file bind mount keeps the
-old content after an editor replaces the file.
-
-Rate limits are kept in each replica's memory, so with N replicas a client
-can get up to N times the limit.  That is fine for abuse protection; a
-shared limit would need Redis.
-
-### Operating
-
-| Task | Command |
-|---|---|
-| Status of every container | `docker compose ps` |
-| Logs of one component | `docker compose logs -f api` |
-| Restart one component | `docker compose restart api` |
-| Upgrade only the web UI | `docker compose up -d --build web` |
-| Update the Rust engine, after changing its commit in `compose.yaml` (both places) or `GOMOKU_RS_CONTEXT` | `docker compose up -d --build api-rust` |
-| Run without the Rust engine | `docker compose stop api-rust` |
-| Run three engine replicas | `docker compose up -d --scale api=3` |
-
-### Building behind a TLS-intercepting proxy
-
-All Dockerfiles, also that of gomoku-rs, accept an optional extra CA certificate as a build secret:
-
-```bash
-docker build --secret id=extra_ca,src=/path/to/ca.pem -f packages/gomoku-fastapi/Dockerfile .
-```
+**Limit.** Since the page has its own repository, `openapi/v1.json` is a
+copy that is updated by hand.  A check against the real servers follows with
+[gomoku#265](https://github.com/dominik-skorka/gomoku/issues/265).

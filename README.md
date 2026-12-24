@@ -2,7 +2,15 @@
 
 The browser game: React 19 + Vite 8 + TypeScript + Tailwind CSS 4. It keeps
 the game state itself and asks the API (`POST /api/v1/move`) for engine
-moves. Architecture and decisions: [docs/WEB_ARCHITECTURE.md](../docs/WEB_ARCHITECTURE.md).
+moves. Architecture and decisions: [docs/WEB_ARCHITECTURE.md](docs/WEB_ARCHITECTURE.md).
+
+The engines are in two other repositories, [gomoku](https://github.com/dominik-skorka/gomoku) (Python) and
+[gomoku-rs](https://github.com/dominik-skorka/gomoku-rs) (Rust); both serve the same REST API. The whole site
+(this page, both servers and the proxy) is started by `docker compose up` in
+`gomoku`. There the page is still built from a copy in `web/`; change it here
+([gomoku#265](https://github.com/dominik-skorka/gomoku/issues/265)).
+
+## Development
 
 ```bash
 pnpm install
@@ -13,34 +21,33 @@ pnpm check        # Biome lint + format check, TypeScript
 pnpm build        # static files in dist/
 ```
 
-| Path                        | What                                                                                      |
-| --------------------------- | ----------------------------------------------------------------------------------------- |
-| `src/game/`                 | Rules, game state reducer, engine loop, difficulty levels, game files (`recording.ts`)    |
-| `src/lib/`                  | Runtime config (`config.ts`), texts (`i18n.ts`), status line, theme                       |
-| `public/config/config.json` | API server(s), difficulty levels, `idleDefragSeconds` (0 = off), read at start-up         |
-| `public/locales/*.json`     | UI texts per language, read at start-up                                                   |
-| `src/api/`                  | Typed API client; `schema.d.ts` is generated (`pnpm gen:api`)                             |
-| `src/components/`           | Board (SVG), dialogs, panels                                                              |
-| `src/defrag/`               | Idle "disk defragmenter" easter egg on the start screen: simulation and its timers (#120) |
-| `openapi/v1.json`           | API contract, exported by `scripts/export_openapi.py`                                     |
+| Path                        | What                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------- |
+| `src/game/`                 | Rules, game state reducer, engine loop, difficulty levels, game files (`recording.ts`) |
+| `src/lib/`                  | Runtime config (`config.ts`), texts (`i18n.ts`), status line, theme                    |
+| `public/config/config.json` | API server(s), difficulty levels, `idleDefragSeconds` (0 = off), read at start-up      |
+| `public/locales/*.json`     | UI texts per language, read at start-up                                                |
+| `src/api/`                  | Typed API client; `schema.d.ts` is generated (`pnpm gen:api`)                          |
+| `src/components/`           | Board (SVG), dialogs, panels                                                           |
+| `src/defrag/`               | Idle "disk defragmenter" easter egg on the start screen: simulation and its timers     |
+| `openapi/v1.json`           | API contract, exported by `gomoku` (see [API contract](#api-contract))                 |
 
 `public/config/config.json` and `public/locales/*.json` are served with the
 page and read when it starts, so a deployment can change them without a
-rebuild (Docker mounts them, see `compose.yaml`). The copies in the bundle
+rebuild (Docker: mount other files over them, see [Docker](#docker)). The copies in the bundle
 are the fallback. Levels can also be tuned per browser from the gear icon, and
 "Add level" there makes a named copy of the level on view, to tune, rename or
 delete. "Export" turns the changes and the own levels into a `config.json`.
 
 ## Two API servers
 
-`public/config/config.json` lists two servers with the same API: this
-repository's and the Rust one of
-[gomoku-rs](https://github.com/dominik-skorka/gomoku-rs). The level settings
+`public/config/config.json` lists two servers with the same API: the
+Python one and the Rust one. The level settings
 offer the algorithms of each, and two of them can play one game. For
 development run each in its own terminal:
 
 ```bash
-uv run gomoku-api                                 # in this repository, port 8000
+uv run gomoku-api                                 # in gomoku, port 8000
 ```
 
 ```bash
@@ -48,23 +55,45 @@ cargo run --release -p gomoku-api -- --port 8001  # in gomoku-rs
 ```
 
 ```bash
-pnpm dev                                          # in web/
+pnpm dev                                          # here
 ```
 
 Without the Rust server everything else works; the level settings only say
 that it could not be reached. `API_TARGET` and `API_RUST_TARGET` name other
 addresses. A level plays on the first server unless it has an `api` with the id
 of another. See ADR-8 in
-[docs/WEB_ARCHITECTURE.md](../docs/WEB_ARCHITECTURE.md).
+[docs/WEB_ARCHITECTURE.md](docs/WEB_ARCHITECTURE.md).
 
 ## API contract
 
-When the API changes, refresh the contract and the types:
+`openapi/v1.json` is the document of the Python API, the reference for both
+servers. When the API changes, export it in a checkout of `gomoku` beside this
+one, then generate the types:
 
 ```bash
-uv run python scripts/export_openapi.py
-```
-
-```bash
+(cd ../gomoku && uv run python scripts/export_openapi.py)
+cp ../gomoku/web/openapi/v1.json openapi/v1.json
 pnpm gen:api
 ```
+
+## Docker
+
+```bash
+docker build --build-arg REVISION="$(git rev-parse HEAD)" -t gomoku-web .
+docker run --rm -p 127.0.0.1:8081:8080 gomoku-web   # http://localhost:8081
+```
+
+The image only serves the page: a game of two humans works, and engines need
+a proxy that sends `/api` and `/api-rust` to the servers. Other levels or
+texts are mounted over `/srv/config` and `/srv/locales`, as directories: a
+single mounted file keeps its old content after an editor replaces it.
+`tools/check_image.sh` checks a built image, as CI does.
+
+Behind a proxy that intercepts TLS, pass its CA certificate to the build:
+`docker build --secret id=extra_ca,src=/path/to/ca.pem -t gomoku-web .`
+
+## Issue numbers
+
+This repository was split off from `gomoku` with its history. Numbers in the
+comments and tests that came with it, such as `#243`, mean
+[issues of `gomoku`](https://github.com/dominik-skorka/gomoku/issues).

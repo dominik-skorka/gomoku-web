@@ -1,6 +1,21 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "files": { "includes": ["**", "!dist", "!test-results", "!playwright-report", "!src/api/schema.d.ts", "!openapi"] },
+  "files": {
+    "includes": [
+      "**",
+      "!dist",
+      "!test-results",
+      "!playwright-report",
+      "!src/api/schema.d.ts",
+      "!openapi",
+      "!docs",
+      "!agents",
+      "!AGENTS.md",
+      "!.agents",
+      "!.claude",
+      "!.github"
+    ]
+  },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "css": { "parser": { "tailwindDirectives": true } },
   "linter": { "enabled": true, "rules": { "preset": "recommended" } },
