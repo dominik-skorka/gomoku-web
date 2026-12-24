@@ -44,3 +44,11 @@ expect /config/config.json '"levels"'
 expect /locales/pl.json '"levels"'
 # The page shows the first 12 digits of the commit.
 expect /version.json "\"revision\": \"${revision:0:12}\""
+# It also names the script that the page loads: an open page finds a newer build by it.
+page=$(curl --silent --show-error --fail --max-time 5 "http://$address/")
+entry=$(sed -n 's/.*"entry": "\([^"]*\)".*/\1/p' <<<"$(curl --silent --show-error --fail --max-time 5 "http://$address/version.json")")
+if [ -z "$entry" ] || [[ $page != *"src=\"$entry\""* ]]; then
+  echo "FAILED: the page does not load the entry of /version.json: '$entry'" >&2
+  exit 1
+fi
+echo "ok    entry $entry"

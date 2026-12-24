@@ -37,14 +37,19 @@ const proxy = {
 const version = process.env.APP_VERSION ?? pkg.version;
 const sha = revision().slice(0, 12);
 
-/** Emits /version.json so monitoring can tell which build is live without parsing JS. */
+/**
+ * Emits /version.json: monitoring can tell which build is live without parsing
+ * JS, and an open page that a newer one is there (`entry`, src/lib/version.ts).
+ */
 const versionFile: Plugin = {
   name: "gomoku-version-file",
-  generateBundle() {
+  generateBundle(_, bundle) {
+    const entry = Object.values(bundle).find((f) => f.type === "chunk" && f.isEntry);
+    if (!entry) this.error("no entry script for version.json");
     this.emitFile({
       type: "asset",
       fileName: "version.json",
-      source: `${JSON.stringify({ component: "web", version, revision: sha, built: new Date().toISOString() }, null, 2)}\n`,
+      source: `${JSON.stringify({ component: "web", version, revision: sha, built: new Date().toISOString(), entry: `/${entry.fileName}` }, null, 2)}\n`,
     });
   },
 };

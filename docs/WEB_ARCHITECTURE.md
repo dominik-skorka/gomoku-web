@@ -47,6 +47,15 @@ Tailwind CSS 4, Motion), built once into static files that Caddy serves in
 the image `gomoku-web`.  It shows the same build in its footer and in
 `GET /version.json`: the version of `package.json` and the Git commit.
 
+An open page goes on running the code it was loaded with.  So it asks for
+`/version.json` when its tab becomes visible and every 5 minutes while it is
+(`src/lib/version.ts`), and compares `entry`, the main script of the build on
+the server, with its own.  The script's name holds a hash of the code; the
+commit would not do, because it can be `unknown` or the same for two local
+builds.  If they differ, a notice offers to refresh.  The page never reloads
+by itself: that would lose the game, which it does not keep.  Changes of
+`config.json` or the texts alone do not count as a new version.
+
 The start screen has an easter egg ([gomoku#120](https://github.com/dominik-skorka/gomoku/issues/120)): left idle for
 `idleDefragSeconds` (config.json, default 30, `0` = off), the board turns
 into a disk being defragmented, inspired by the Windows 95/98

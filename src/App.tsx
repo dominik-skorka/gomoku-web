@@ -8,6 +8,7 @@ import { LevelSettingsDialog } from "./components/LevelSettingsDialog";
 import { MoveList } from "./components/MoveList";
 import { FIRST, MoveNav } from "./components/MoveNav";
 import { NewGameDialog } from "./components/NewGameDialog";
+import { NewVersion } from "./components/NewVersion";
 import { PlayerBar } from "./components/PlayerBar";
 import { ResignDialog } from "./components/ResignDialog";
 import { Button, Card } from "./components/ui";
@@ -101,7 +102,8 @@ function focusNewGame() {
     ?.focus();
 }
 
-export function App() {
+/** `script`: the path of the script that runs this page (see `NewVersion`). */
+export function App({ script }: { script: string }) {
   const [initial] = useState(loadSettings);
   const {
     state,
@@ -377,6 +379,8 @@ export function App() {
       <footer className="mx-auto w-full max-w-6xl px-4 pb-4 text-xs text-muted">
         {t.version} {__APP_VERSION__} ({__GIT_SHA__})
       </footer>
+
+      <NewVersion script={script} hasGame={state.moves.length > 0} onLater={focusNewGame} />
 
       <ResignDialog
         open={resignOpen}
