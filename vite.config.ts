@@ -19,7 +19,7 @@ function revision(): string {
   }
 }
 
-// The dev server proxies /api to a locally running `uv run gomoku-api`, so the
+// The dev server proxies /api to a locally running Python API, so the
 // browser talks to one origin in development exactly as it does behind Caddy.
 const apiTarget = process.env.API_TARGET ?? "http://127.0.0.1:8000";
 // A second server, for a config.json that lists it: the Rust API of gomoku-rs.

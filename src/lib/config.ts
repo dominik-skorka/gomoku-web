@@ -6,8 +6,8 @@ import bundled from "../../public/config/config.json";
  * parameters each one sends to `POST /v1/move`.
  *
  * It lives in `public/config/config.json`, served at `/config/config.json` and read at
- * start-up, so a deployment can change it (Docker: the file is mounted, see
- * compose.yaml) without rebuilding.  The copy bundled at build time is the
+ * start-up, so a deployment can change it (Docker: mount another file) without
+ * rebuilding.  The copy bundled at build time is the
  * fallback when the served file is missing or invalid.
  */
 /** One server with the Gomoku REST API, e.g. the Python or the Rust one. */

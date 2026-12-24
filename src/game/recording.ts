@@ -25,7 +25,7 @@ import {
 
 /**
  * Games as files, in the recording format of the CLIs (`format_version` 1,
- * packages/gomoku/docs/RECORDING.md): `gomoku playback` reads what this page
+ * packages/gomoku/docs/RECORDING.md in dominik-skorka/gomoku): `gomoku playback` reads what this page
  * saves, and this page reads what `gomoku play --record` writes.
  */
 const FORMAT_VERSION = 1;

@@ -74,7 +74,7 @@ const places = (moves: readonly { row: number; col: number; stone: number }[]) =
   moves.map((m) => [m.stone, m.row, m.col]);
 
 describe("saving", () => {
-  // The files are also read by the Python tests (packages/gomoku/tests/test_web_recordings.py).
+  // The files are also read by the Python tests of dominik-skorka/gomoku (packages/gomoku/tests/test_web_recordings.py).
   it.each([
     ["web-win", win, "win"],
     ["web-draw", draw, "draw"],
