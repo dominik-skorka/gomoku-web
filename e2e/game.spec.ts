@@ -584,6 +584,84 @@ test("level settings: nested groups send the whole group with the change", async
   await expect(dialog.getByRole("tab", { name: /Master/ })).not.toContainText("edited here");
 });
 
+test("level settings: a value typed as soon as the server answers is saved", async ({ page }) => {
+  await stubBrains(page);
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/v1/brains/negamax/settings", async (route) => {
+    await answered;
+    await route.fallback();
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Difficulty levels" }).click();
+  const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
+  await dialog.getByRole("tab", { name: /Master/ }).click();
+  await dialog.getByLabel("Algorithm").selectOption({ label: "negamax" });
+  const depth = dialog.locator("#param-depth");
+  await expect(depth).toBeDisabled();
+  // Typed in the very task that makes the field editable, before any later one
+  // could still write the server's value into it.
+  await depth.evaluate((field: HTMLInputElement) => {
+    const observer = new MutationObserver(() => {
+      if (field.disabled) return;
+      observer.disconnect();
+      field.dataset.before = field.value;
+      field.select();
+      document.execCommand("insertText", false, "5");
+    });
+    observer.observe(field, { attributes: true, attributeFilter: ["disabled"] });
+  });
+  answer();
+  await expect(depth).toHaveAttribute("data-before", "3");
+  await expect(depth).toHaveValue("5");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Difficulty levels" }).click();
+  await dialog.getByRole("tab", { name: /Master/ }).click();
+  await expect(depth).toHaveValue("5");
+});
+
+test("level settings: without the server's values they can still be changed", async ({ page }) => {
+  await stubBrains(page);
+  await page.route("**/api/v1/brains/*/settings", (route) => route.fulfill({ status: 502, body: "{}" }));
+  await page.clock.install();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Difficulty levels" }).click();
+  const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
+  await dialog.getByRole("tab", { name: /Easy/ }).click();
+  const depth = dialog.locator("#param-depth");
+  await expect(depth).toBeDisabled();
+  // The page asks a few times before it gives up.
+  await expect(async () => {
+    await page.clock.runFor(2000);
+    await expect(depth).toBeEnabled({ timeout: 100 });
+  }).toPass();
+  await expect(dialog).toContainText("The default values could not be loaded from the server");
+  await depth.fill("5");
+  await expect(dialog.getByRole("tab", { name: /Easy/ })).toContainText("edited here");
+  await expect(depth).toHaveValue("5");
+  // Opening the level again asks the server again, which does not lock them.
+  await dialog.getByRole("tab", { name: /Master/ }).click();
+  await expect(depth).toBeHidden();
+  const again = page.waitForRequest("**/api/v1/brains/negamax/settings");
+  await dialog.getByRole("tab", { name: /Easy/ }).click();
+  await again;
+  await expect(depth).toBeEnabled({ timeout: 1000 });
+});
+
+test("level settings: without a connection they can still be changed", async ({ page, context }) => {
+  await stubBrains(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Difficulty levels" }).click();
+  const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
+  await expect(dialog.locator("#param-depth")).toBeVisible();
+  await context.setOffline(true);
+  await dialog.getByLabel("Algorithm").selectOption({ label: "threat" });
+  await expect(dialog.locator("#param-pns_time_s")).toBeEnabled();
+});
+
 test("level settings: the window keeps its size between levels, no tab focused on open", async ({ page }) => {
   await stubBrains(page);
   await page.goto("/");
