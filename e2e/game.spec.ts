@@ -642,6 +642,24 @@ test("level settings: without the server's values they can still be changed", as
   await depth.fill("5");
   await expect(dialog.getByRole("tab", { name: /Easy/ })).toContainText("edited here");
   await expect(depth).toHaveValue("5");
+  // Opening the level again asks the server again, which does not lock them.
+  await dialog.getByRole("tab", { name: /Master/ }).click();
+  await expect(depth).toBeHidden();
+  const again = page.waitForRequest("**/api/v1/brains/negamax/settings");
+  await dialog.getByRole("tab", { name: /Easy/ }).click();
+  await again;
+  await expect(depth).toBeEnabled({ timeout: 1000 });
+});
+
+test("level settings: without a connection they can still be changed", async ({ page, context }) => {
+  await stubBrains(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Difficulty levels" }).click();
+  const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
+  await expect(dialog.locator("#param-depth")).toBeVisible();
+  await context.setOffline(true);
+  await dialog.getByLabel("Algorithm").selectOption({ label: "threat" });
+  await expect(dialog.locator("#param-pns_time_s")).toBeEnabled();
 });
 
 test("level settings: the window keeps its size between levels, no tab focused on open", async ({ page }) => {

@@ -194,7 +194,7 @@ function ParamInput({
   }
 
   const box = clsx(
-    "h-9 w-full rounded-lg border bg-surface-strong px-2 text-sm",
+    "h-9 w-full rounded-lg border bg-surface-strong px-2 text-sm disabled:cursor-not-allowed disabled:opacity-40",
     changed ? "border-accent ring-1 ring-accent" : "border-line",
   );
   let input: React.ReactNode;
@@ -438,6 +438,9 @@ function LevelEditor({
       return data.settings;
     },
   });
+  // Its first answer is on the way.  Not when it is asked again after it has
+  // failed, nor while the browser is offline: that can take long.
+  const waiting = server.isPending && !server.isFetched && server.fetchStatus !== "paused";
   // A group the server leaves unset (e.g. `fallback: null`) starts from the schema defaults.
   const defaults = brain ? defaultsOf(brain.settings_schema) : {};
   const baseline = (top: string): unknown => server.data?.[top] ?? defaults[top];
@@ -473,7 +476,7 @@ function LevelEditor({
         field={f}
         override={overridden ? getPath(level.overrides, f.path) : undefined}
         server={server.data ? getPath({ ...defaults, ...server.data, [top]: baseline(top) }, f.path) : undefined}
-        pending={server.isPending}
+        pending={waiting}
         onChange={(v) => update(f.path, v)}
       />
     );
