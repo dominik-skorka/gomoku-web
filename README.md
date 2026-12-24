@@ -7,9 +7,9 @@ moves. Architecture and decisions: [docs/WEB_ARCHITECTURE.md](docs/WEB_ARCHITECT
 The engines are in two other repositories, [gomoku](https://github.com/dominik-skorka/gomoku) (Python) and
 [gomoku-rs](https://github.com/dominik-skorka/gomoku-rs) (Rust); both serve the same REST API. The whole site
 (this page, both servers and the proxy) is run by
-[gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy). It builds the
-page from a pinned commit of this repository, so a change here reaches the
-website when that commit is moved there.
+[gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy). It starts
+the image that this repository's CI published for a pinned commit, so a change
+here reaches the website when that commit is moved there.
 
 ## Development
 
