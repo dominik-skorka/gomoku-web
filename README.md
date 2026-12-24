@@ -6,9 +6,10 @@ moves. Architecture and decisions: [docs/WEB_ARCHITECTURE.md](docs/WEB_ARCHITECT
 
 The engines are in two other repositories, [gomoku](https://github.com/dominik-skorka/gomoku) (Python) and
 [gomoku-rs](https://github.com/dominik-skorka/gomoku-rs) (Rust); both serve the same REST API. The whole site
-(this page, both servers and the proxy) is started by `docker compose up` in
-`gomoku`. There the page is still built from a copy in `web/`; change it here
-([gomoku#265](https://github.com/dominik-skorka/gomoku/issues/265)).
+(this page, both servers and the proxy) is run by
+[gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy). It builds the
+page from a pinned commit of this repository, so a change here reaches the
+website when that commit is moved there.
 
 ## Development
 
@@ -40,6 +41,10 @@ are the fallback. Levels can also be tuned per browser from the gear icon, and
 delete. "Export" turns the changes and the own levels into a `config.json`.
 
 ## Two API servers
+
+The website uses the servers and levels of `config/config.json` in
+[gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy); the file here is
+the default, for development and for a deployment without its own.
 
 `public/config/config.json` lists two servers with the same API: the
 Python one and the Rust one. The level settings

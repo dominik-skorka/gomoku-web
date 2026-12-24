@@ -4,7 +4,7 @@ How the page of the Gomoku website is built.  The servers it asks for moves
 are in [gomoku](https://github.com/dominik-skorka/gomoku) (Python) and [gomoku-rs](https://github.com/dominik-skorka/gomoku-rs) (Rust).  How all parts
 run together (containers, edge proxy, operating, and the decisions ADR-3,
 ADR-5 and ADR-6) is described in
-[WEB_ARCHITECTURE.md of gomoku](https://github.com/dominik-skorka/gomoku/blob/master/docs/WEB_ARCHITECTURE.md).
+[ARCHITECTURE.md of gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy/blob/main/docs/ARCHITECTURE.md).
 
 ## Goals
 
