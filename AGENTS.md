@@ -216,7 +216,7 @@ At each gate or handoff, report briefly in Polish: issue and PR links, state, ta
 | `Dockerfile`, `Caddyfile`, `tools/check_image.sh` | Image that serves the page, and its check |
 | `docs/WEB_ARCHITECTURE.md` | Architecture and decisions of the page |
 
-Until sub-issue 4 of dominik-skorka/gomoku#265 a copy of the page is in `gomoku/web`, and Compose builds it from there. Change the page only here.
+The website is run by `dominik-skorka/gomoku-deploy`, which pins a commit of this repository and has its own `config.json` (servers and levels). A shipped level is changed there; the file here is the default. Until sub-issue 4 of dominik-skorka/gomoku#265 an old copy of the page is in `gomoku/web`: change the page only here.
 
 Issues of the page that are older than this repository are in `gomoku`. Bare numbers such as `#243` in code that came from there mean its issues; in new text write `gomoku#243`.
 
