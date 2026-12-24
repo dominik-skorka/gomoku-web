@@ -43,7 +43,7 @@ function Link({ href, children }: { href: string | null; children: ReactNode }) 
 
 function Component({ row }: { row: Row }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 py-3">
+    <li className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-baseline gap-x-4 gap-y-0.5 py-3 wrap-anywhere">
       <span className="font-semibold">{row.label}</span>
       <span className="tabular-nums">
         <Link href={row.versionUrl}>{versionText(row)}</Link>
@@ -65,6 +65,7 @@ function Component({ row }: { row: Row }) {
  */
 export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [copied, setCopied] = useState<"yes" | "refused" | null>(null);
   const servers = apiServers();
@@ -103,6 +104,8 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
     if (open && !d.open) {
       setCopied(null);
       d.showModal();
+      // The browser would choose a link that is left from the last opening.
+      closeRef.current?.focus();
     } else if (!open && d.open) d.close();
   }, [open]);
 
@@ -165,7 +168,7 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
           <Button onClick={copy} disabled={!complete}>
             {t.aboutCopy}
           </Button>
-          <Button variant="primary" onClick={onClose} autoFocus>
+          <Button ref={closeRef} variant="primary" onClick={onClose}>
             {t.close}
           </Button>
         </div>

@@ -12,11 +12,20 @@ const release = {
   },
 };
 
-/** A server that says what it is; `running.revision` null: it is down. */
-async function stubServer(page: Page, path: string, name: string, running: { revision: string | null }) {
-  await page.route(`**${path}/v1/brains**`, (route) => {
+interface Server {
+  /** Null: it is down. */
+  revision: string | null;
+  version?: string;
+  /** It answers after this. */
+  hold?: Promise<void>;
+}
+
+/** A server that says what it is. */
+async function stubServer(page: Page, path: string, name: string, running: Server) {
+  await page.route(`**${path}/v1/brains**`, async (route) => {
+    await running.hold;
     if (running.revision === null) return route.fulfill({ status: 502, body: "" });
-    const engine = { name, version: "0.0.9", revision: running.revision };
+    const engine = { name, version: running.version ?? "0.0.9", revision: running.revision };
     return route.fulfill({
       json: route.request().url().endsWith("/settings")
         ? { name: "alphabeta", type: "alphabeta", settings: {}, engine }
@@ -26,7 +35,7 @@ async function stubServer(page: Page, path: string, name: string, running: { rev
 }
 
 async function setUp(page: Page, manifest: object | null = release) {
-  const rust: { revision: string | null } = { revision: RUST };
+  const rust: Server = { revision: RUST };
   await stubServer(page, "/api", "gomoku", { revision: PYTHON });
   await stubServer(page, "/api-rust", "gomoku-rs", rust);
   await page.route("**/config/release.json", (route) =>
@@ -61,7 +70,15 @@ test("about: names what is running and compares it with the manifest", async ({ 
   await dialog(page).getByRole("button", { name: "Close" }).click();
   await expect(dialog(page)).toBeHidden();
   rust.revision = null;
+  let release = () => {};
+  rust.hold = new Promise((resolve) => {
+    release = resolve;
+  });
   await opener(page).click();
+  await expect(row(page, "Python server")).toContainText("part of this version");
+  await expect(row(page, "Rust server")).toHaveText("Rust serverasking…");
+  await expect(dialog(page).getByRole("button", { name: "Copy" })).toBeDisabled();
+  release();
   await expect(row(page, "Rust server")).toHaveText("Rust serverdoes not answer");
   await expect(row(page, "Python server")).toContainText("part of this version");
 });
@@ -74,6 +91,12 @@ test("about: by keyboard; Escape closes it and gives the focus back", async ({ p
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
   await expect(opener(page)).toBeFocused();
+
+  // Not the link to the release, which is there at once this time.
+  await page.keyboard.press("Enter");
+  await expect(dialog(page).getByRole("button", { name: "Close" })).toBeFocused();
+  await expect(row(page, "Python server")).toContainText("part of this version");
+  await expect(dialog(page).getByRole("button", { name: "Close" })).toBeFocused();
 });
 
 test("about: without a manifest it shows what is running", async ({ page }) => {
@@ -93,6 +116,11 @@ test("about: copies the same as text", async ({ page, context }) => {
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toContain("Gomoku 0.1.0-beta.1 (2027-01-10)\nPage: ");
   expect(text).toContain("\nPython server: 0.6.0, 111111111111, part of this version\n");
+
+  await dialog(page).getByRole("button", { name: "Close" }).click();
+  await opener(page).click();
+  await expect(dialog(page)).toBeVisible();
+  await expect(dialog(page).getByRole("status")).toBeEmpty();
 });
 
 test("about: without a clipboard the text can be copied by hand", async ({ page }) => {
@@ -105,4 +133,19 @@ test("about: without a clipboard the text can be copied by hand", async ({ page 
   const field = dialog(page).getByRole("textbox");
   await expect(field).toBeFocused();
   expect(await page.evaluate(() => getSelection()?.toString())).toContain("Rust server: 0.1.0 +12");
+});
+
+test("about: long names and versions do not make it scroll sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.route("**/config/config.json", async (route) => {
+    const config = await (await route.fetch()).json();
+    config.apis[1].label = "x".repeat(48);
+    await route.fulfill({ json: config });
+  });
+  await setUp(page, null);
+  await stubServer(page, "/api", "gomoku", { revision: PYTHON, version: `1.0.0+${"9".repeat(48)}` });
+  await opener(page).click();
+  await expect(row(page, "x".repeat(48))).toContainText("222222222222");
+  await expect(row(page, "Python server")).toContainText("9".repeat(48));
+  expect(await dialog(page).evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
 });

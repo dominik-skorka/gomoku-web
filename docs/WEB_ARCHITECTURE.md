@@ -63,7 +63,9 @@ asked whenever the dialog opens:
 
 - **What runs.** The page knows its own build.  A server says it in `engine`
   of `GET /v1/brains/{name}/settings`; the page asks for the first brain that
-  `GET /v1/brains` lists.  A server that is down has a row that says so.
+  `GET /v1/brains` lists.  A server that is
+  down (no answer in 10 s, or a 5xx) and one that does not say what it is
+  each have a row that says so.
 - **What should run.** `/config/release.json`, the manifest of the website,
   which gomoku-deploy owns and serves.  The page reads these fields:
 

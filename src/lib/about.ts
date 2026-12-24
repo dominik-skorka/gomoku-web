@@ -88,15 +88,21 @@ export async function readManifest(fetcher: typeof fetch = fetch): Promise<Manif
   }
 }
 
+/** Without usable data: a server that refuses to say it (404, 429) still runs. */
+const silent = ({ status }: Response): Running => (status < 500 ? "unnamed" : "unreachable");
+
 /** Asks a server what it is: the settings of any of its engines say so. */
 export async function readEngine(base: string): Promise<Running> {
   try {
     const signal = AbortSignal.timeout(TIME_LIMIT_MS);
     const list = await apiClient(base).GET("/v1/brains", { signal });
     const name = list.data?.brains[0]?.name;
-    if (name === undefined) return list.data ? "unnamed" : "unreachable";
-    const { data } = await apiClient(base).GET("/v1/brains/{name}/settings", { params: { path: { name } }, signal });
-    if (!data) return "unreachable";
+    if (name === undefined) return silent(list.response);
+    const { data, response } = await apiClient(base).GET("/v1/brains/{name}/settings", {
+      params: { path: { name } },
+      signal,
+    });
+    if (!data) return silent(response);
     // A server from before the field does not send it.
     const engine: unknown = data.engine;
     return isRecord(engine) && [engine.name, engine.version, engine.revision].every((v) => typeof v === "string")
