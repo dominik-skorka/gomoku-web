@@ -76,8 +76,7 @@ servers. When the API changes, export it in a checkout of `gomoku` beside this
 one, then generate the types:
 
 ```bash
-(cd ../gomoku && uv run python scripts/export_openapi.py)
-cp ../gomoku/web/openapi/v1.json openapi/v1.json
+(cd ../gomoku && uv run python scripts/export_openapi.py ../gomoku-web/openapi/v1.json)
 pnpm gen:api
 ```
 
