@@ -42,6 +42,8 @@ test("new version: found on coming back to the tab; Later hides it until a still
 
   await notice(page).getByRole("button", { name: "Later" }).press("Enter");
   await expect(notice(page)).toHaveCount(0);
+  // The focused button is gone: the focus does not fall back to the top of the page.
+  await expect(page.getByRole("button", { name: "New game" }).filter({ visible: true }).first()).toBeFocused();
   await comeBack(page);
   await expect.poll(() => server.asked).toBe(3);
   await expect(notice(page)).toHaveCount(0);
@@ -108,4 +110,28 @@ test("new version: during a game it says what is lost, and the board stays where
   const save = page.getByRole("button", { name: "Save game" }).filter({ visible: true });
   await save.click({ trial: true });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}.png` });
+});
+
+// Headless Chromium hides scrollbars; with those of Windows, which take space,
+// the notice makes the page scroll and so could push the board aside.
+test("new version: a scrollbar that the notice brings does not move the board", async ({ playwright, baseURL }) => {
+  const { executablePath } = (test.info().project.use.launchOptions ?? {}) as { executablePath?: string };
+  const browser = await playwright.chromium.launch({ executablePath, ignoreDefaultArgs: ["--hide-scrollbars"] });
+  try {
+    const page = await browser.newPage({ baseURL, locale: "en-US", viewport: { width: 1280, height: 720 } });
+    const server = await stubVersion(page, build(OWN));
+    await page.goto("/");
+    const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
+    await expect.poll(() => server.asked).toBe(1);
+    expect(await scrolls()).toBe(false);
+    const board = page.getByRole("application");
+    const place = await board.boundingBox();
+    server.reply = build("/assets/index-new.js");
+    await comeBack(page);
+    await expect(notice(page)).toBeVisible();
+    expect(await scrolls()).toBe(true);
+    expect(await board.boundingBox()).toEqual(place);
+  } finally {
+    await browser.close();
+  }
 });

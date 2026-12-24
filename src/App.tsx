@@ -380,7 +380,7 @@ export function App({ script }: { script: string }) {
         {t.version} {__APP_VERSION__} ({__GIT_SHA__})
       </footer>
 
-      <NewVersion script={script} hasGame={state.moves.length > 0} />
+      <NewVersion script={script} hasGame={state.moves.length > 0} onLater={focusNewGame} />
 
       <ResignDialog
         open={resignOpen}
