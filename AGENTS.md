@@ -217,6 +217,7 @@ At each gate or handoff, report briefly in Polish: issue and PR links, state, ta
 | `public/config/`, `public/locales/` | Servers and levels; texts in English and Polish |
 | `e2e/` | Browser tests with a stubbed API, desktop and phone |
 | `Dockerfile`, `Caddyfile`, `tools/check_image.sh` | Image that serves the page, and its check |
+| `CHANGELOG.md`, `scripts/version.sh` | News of each version; the version of the checkout |
 | `docs/WEB_ARCHITECTURE.md` | Architecture and decisions of the page |
 
 The website is run by `dominik-skorka/gomoku-deploy`, which pins a commit of this repository and has its own `config.json` (servers and levels). A shipped level is changed there; the file here is the default.
@@ -225,9 +226,9 @@ Issues of the page that are older than this repository are in `gomoku`. Bare num
 
 ### Releases
 
-Skills: `prepare-release`, `publish-release`. The parent issue is dominik-skorka/gomoku-deploy#3; nothing can be published until `ci.yml` has a job `release`.
+Skills: `prepare-release`, `publish-release`. The parent issue is dominik-skorka/gomoku-deploy#3.
 
-- Version: `version` in `package.json`.
+- Version: `version` in `package.json`; `scripts/version.sh` prints it. CI rejects a change of it in any other PR.
 - First release: 0.1.0.
 - The highest matching row decides. Before 1.0.0 an incompatible change raises MINOR; Dominik decides on 1.0.0.
 
@@ -269,7 +270,7 @@ Node: the version in `.github/workflows/ci.yml`; pnpm: `packageManager` in `pack
 
 | Workflow | Trigger | Runs |
 |---|---|---|
-| `ci.yml` | PR, push to `main`, manual | `web`: generated types, lint, type check, unit tests, build, end-to-end tests; `image`: builds and checks the container image |
+| `ci.yml` | PR, push to `main`, manual | `web`: only a release changes the version (PR), generated types, lint, type check, unit tests, build, end-to-end tests; `image`: builds and checks the container image; `release` (push to `main` only, after the others): publishes a merged `chore(release): vX.Y.Z`, skips other commits |
 
 Required checks: read them from the live ruleset (`gh api repos/{owner}/{repo}/rulesets`) and `.github/workflows/`; verify them for the exact accepted PR head and for the merge commit.
 

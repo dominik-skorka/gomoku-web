@@ -96,6 +96,13 @@ single mounted file keeps its old content after an editor replaces it.
 Behind a proxy that intercepts TLS, pass its CA certificate to the build:
 `docker build --secret id=extra_ca,src=/path/to/ca.pem -t gomoku-web .`
 
+## Releases
+
+[CHANGELOG.md](CHANGELOG.md) says what changed in each version. CI publishes a
+version as a tag and a [GitHub Release](https://github.com/dominik-skorka/gomoku-web/releases)
+when a pull request `chore(release): vX.Y.Z` is merged; no other pull request may
+change the version.
+
 ## Issue numbers
 
 This repository was split off from `gomoku` with its history. Numbers in the
