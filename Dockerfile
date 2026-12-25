@@ -27,8 +27,15 @@ LABEL org.opencontainers.image.title="gomoku-web" \
       org.opencontainers.image.source="https://github.com/dominik-skorka/gomoku-web" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
+# The updates of the system since the base image, whose newest version is often
+# weeks old.
+RUN apk upgrade --no-cache
+# The capability to open ports below 1024 is not needed, and a program that
+# asks for one does not start on a host that grants none.
+RUN setcap -r /usr/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv
+USER 1000:1000
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
     CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
