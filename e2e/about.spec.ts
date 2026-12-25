@@ -99,6 +99,22 @@ test("about: by keyboard; Escape closes it and gives the focus back", async ({ p
   await expect(dialog(page).getByRole("button", { name: "Close" })).toBeFocused();
 });
 
+test("about: the close event of the last opening does not close it again", async ({ page }) => {
+  await setUp(page);
+  await opener(page).click();
+  await expect(dialog(page)).toBeVisible();
+  // The browser reports a closing in a later task: reopen it before that.
+  await dialog(page).evaluate(async (d: HTMLDialogElement) => {
+    const reported = new Promise((done) => d.addEventListener("close", done, { once: true }));
+    d.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    for (let i = 0; d.open && i < 1000; i++) await Promise.resolve();
+    if (d.open) throw new Error("Escape did not close the dialog");
+    document.querySelector<HTMLElement>("footer button")?.click();
+    await reported;
+  });
+  await expect(dialog(page)).toBeVisible();
+});
+
 test("about: without a manifest it shows what is running", async ({ page }) => {
   await setUp(page, null);
   await opener(page).click();

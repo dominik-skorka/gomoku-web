@@ -126,7 +126,8 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      // The event comes in a later task: by then the dialog may be open again.
+      onClose={(e) => !e.currentTarget.open && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
       aria-labelledby="about-title"
