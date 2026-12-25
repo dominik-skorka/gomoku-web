@@ -42,6 +42,7 @@ Skills: `prepare-release`, `publish-release`. The parent issue is dominik-skorka
 - The page keeps the game state and applies the rules (ADR-1). The API stays generic: levels, their names and texts belong to the page (ADR-7).
 - Both servers must keep working, and the page must work when one of them is down (ADR-8).
 - A change of the API starts in the servers, compatibly within `v1`. Then update `openapi/v1.json` and the types (`README.md`, "API contract"). Never edit `src/api/schema.d.ts` by hand.
+- For a new or reshaped screen element, show the intended layout in the plan (screenshot of a prototype or a sketch), with realistic amounts of data, before implementing it.
 - Every text shown exists in `en.json` and `pl.json`.
 - Files that a user loads and values from `localStorage` are untrusted: check them before use.
 - The recording format is shared with both CLIs; describe a change first in `packages/gomoku/docs/RECORDING.md` of `gomoku`.
@@ -72,7 +73,7 @@ Node: the version in `.github/workflows/ci.yml`; pnpm: `packageManager` in `pack
 |---|---|---|
 | `ci.yml` | PR, push to `main`, manual | `web`: only a release changes the version (PR), generated types, lint, type check, unit tests, build, end-to-end tests; `image`: builds and checks the container image; on a push to `main` only, after the others: `publish-image` publishes the checked image as `ghcr.io/dominik-skorka/gomoku-web:sha-<commit>`, `release` publishes a merged `chore(release): vX.Y.Z` and skips other commits |
 
-Required checks: read them from the live ruleset (`gh api repos/{owner}/{repo}/rulesets`) and `.github/workflows/`; verify them for the exact accepted PR head and for the merge commit.
+Required checks: read them from the live ruleset (`gh api repos/{owner}/{repo}/rulesets`) and `.github/workflows/`; verify them for the exact PR head being merged and for the merge commit.
 
 ## P4. Review checklist (in addition to section 6)
 
