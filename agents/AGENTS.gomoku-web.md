@@ -42,6 +42,7 @@ Skills: `prepare-release`, `publish-release`. The parent issue is dominik-skorka
 - The page keeps the game state and applies the rules (ADR-1). The API stays generic: levels, their names and texts belong to the page (ADR-7).
 - Both servers must keep working, and the page must work when one of them is down (ADR-8).
 - A change of the API starts in the servers, compatibly within `v1`. Then update `openapi/v1.json` and the types (`README.md`, "API contract"). Never edit `src/api/schema.d.ts` by hand.
+- For a new or reshaped screen element, show the intended layout in the plan (screenshot of a prototype or a sketch), with realistic amounts of data, before implementing it.
 - Every text shown exists in `en.json` and `pl.json`.
 - Files that a user loads and values from `localStorage` are untrusted: check them before use.
 - The recording format is shared with both CLIs; describe a change first in `packages/gomoku/docs/RECORDING.md` of `gomoku`.
