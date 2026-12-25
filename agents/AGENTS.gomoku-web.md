@@ -73,7 +73,7 @@ Node: the version in `.github/workflows/ci.yml`; pnpm: `packageManager` in `pack
 |---|---|---|
 | `ci.yml` | PR, push to `main`, manual | `web`: only a release changes the version (PR), generated types, lint, type check, unit tests, build, end-to-end tests; `image`: builds and checks the container image; on a push to `main` only, after the others: `publish-image` publishes the checked image as `ghcr.io/dominik-skorka/gomoku-web:sha-<commit>`, `release` publishes a merged `chore(release): vX.Y.Z` and skips other commits |
 
-Required checks: read them from the live ruleset (`gh api repos/{owner}/{repo}/rulesets`) and `.github/workflows/`; verify them for the exact accepted PR head and for the merge commit.
+Required checks: read them from the live ruleset (`gh api repos/{owner}/{repo}/rulesets`) and `.github/workflows/`; verify them for the exact PR head being merged and for the merge commit.
 
 ## P4. Review checklist (in addition to section 6)
 
