@@ -224,7 +224,8 @@ export function NewGameDialog({ open, playOn = false, filePlayers, initial, onSt
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      // The event comes in a later task: by then the dialog may be open again.
+      onClose={(e) => !e.currentTarget.open && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[min(100vw-2rem,30rem)] rounded-3xl border border-line bg-surface-strong p-0 text-fg shadow-2xl"
