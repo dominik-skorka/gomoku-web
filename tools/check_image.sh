@@ -14,7 +14,8 @@ container=$(docker run --detach --read-only --cap-drop ALL --security-opt no-new
   --publish 127.0.0.1::8080 "$image")
 trap 'docker rm --force "$container" >/dev/null' EXIT
 
-if [ "$(docker exec "$container" id -u)" = 0 ]; then
+user=$(docker exec "$container" id -u)
+if [ "$user" = 0 ]; then
   echo "FAILED: the container runs as root" >&2
   exit 1
 fi

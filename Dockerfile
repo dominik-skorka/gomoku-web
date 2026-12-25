@@ -30,9 +30,6 @@ LABEL org.opencontainers.image.title="gomoku-web" \
 # The updates of the system since the base image, whose newest version is often
 # weeks old.
 RUN apk upgrade --no-cache
-# The capability to open ports below 1024 is not needed, and a program that
-# asks for one does not start on a host that grants none.
-RUN setcap -r /usr/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv
 USER 1000:1000

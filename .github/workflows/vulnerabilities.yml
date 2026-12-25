@@ -33,8 +33,9 @@ jobs:
         with:
           lockfiles: pnpm-lock.yaml
 
-  image:
-    name: image
+  # Not `image`: a job of ci.yml has that name, and it is a required check.
+  image-vulnerabilities:
+    name: image vulnerabilities
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

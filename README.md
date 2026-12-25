@@ -91,7 +91,7 @@ The image only serves the page: a game of two humans works, and engines need
 a proxy that sends `/api` and `/api-rust` to the servers. Other levels or
 texts are mounted over `/srv/config` and `/srv/locales`, as directories: a
 single mounted file keeps its old content after an editor replaces it. The
-container runs as user 1000, not as root, who has to be able to read them.
+container runs as user 1000, not as root; that user must be able to read them.
 `tools/check_image.sh` checks a built image, as CI does.
 
 Behind a proxy that intercepts TLS, pass its CA certificate to the build:
