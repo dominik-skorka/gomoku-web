@@ -90,11 +90,20 @@ docker run --rm -p 127.0.0.1:8081:8080 gomoku-web   # http://localhost:8081
 The image only serves the page: a game of two humans works, and engines need
 a proxy that sends `/api` and `/api-rust` to the servers. Other levels or
 texts are mounted over `/srv/config` and `/srv/locales`, as directories: a
-single mounted file keeps its old content after an editor replaces it.
+single mounted file keeps its old content after an editor replaces it. The
+container runs as user 1000, not as root; that user must be able to read them.
 `tools/check_image.sh` checks a built image, as CI does.
 
 Behind a proxy that intercepts TLS, pass its CA certificate to the build:
 `docker build --secret id=extra_ca,src=/path/to/ca.pem -t gomoku-web .`
+
+A weekly run of the workflow
+[Vulnerabilities](https://github.com/dominik-skorka/gomoku-web/actions/workflows/vulnerabilities.yml)
+looks for known vulnerabilities in the npm packages, those for development
+included, and fails for every one: take a newer version of the package. In the
+image built from the commit it fails for a serious one that has a fix.
+`gomoku-deploy` looks at the published image and
+[says what to do](https://github.com/dominik-skorka/gomoku-deploy/blob/main/docs/DEPLOYMENT.md#when-the-weekly-check-finds-a-vulnerability).
 
 ## Releases
 

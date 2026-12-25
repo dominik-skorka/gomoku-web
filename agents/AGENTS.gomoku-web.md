@@ -72,6 +72,7 @@ Node: the version in `.github/workflows/ci.yml`; pnpm: `packageManager` in `pack
 | Workflow | Trigger | Runs |
 |---|---|---|
 | `ci.yml` | PR, push to `main`, manual | `web`: only a release changes the version (PR), generated types, lint, type check, unit tests, build, end-to-end tests; `image`: builds and checks the container image; on a push to `main` only, after the others: `publish-image` publishes the checked image as `ghcr.io/dominik-skorka/gomoku-web:sha-<commit>`, `release` publishes a merged `chore(release): vX.Y.Z` and skips other commits |
+| `vulnerabilities.yml` | PR, push to `main`, weekly, manual | Known vulnerabilities of the packages in `pnpm-lock.yaml` and of the image built from the commit, with the action of `gomoku-deploy`. Not a required check |
 
 Required checks: read them from the live ruleset (`gh api repos/{owner}/{repo}/rulesets`) and `.github/workflows/`; verify them for the exact PR head being merged and for the merge commit.
 

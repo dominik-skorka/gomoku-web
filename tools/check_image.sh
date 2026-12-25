@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Checks a built image: it becomes healthy, serves the page with its
-# configuration and texts, and names the commit it was built from.
+# Checks a built image: it does not run as root, becomes healthy without any
+# rights, serves the page with its configuration and texts, and names the commit
+# it was built from.
 #
 #   tools/check_image.sh IMAGE REVISION
 set -euo pipefail
@@ -8,8 +9,17 @@ set -euo pipefail
 usage="usage: tools/check_image.sh IMAGE REVISION"
 image=${1:?$usage} revision=${2:?$usage}
 
-container=$(docker run --detach --publish 127.0.0.1::8080 "$image")
+# As strict as a host may be.
+container=$(docker run --detach --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --publish 127.0.0.1::8080 "$image")
 trap 'docker rm --force "$container" >/dev/null' EXIT
+
+user=$(docker exec "$container" id -u)
+if [ "$user" = 0 ]; then
+  echo "FAILED: the container runs as root" >&2
+  exit 1
+fi
+echo "ok    not root"
 
 health=starting
 for _ in $(seq 40); do

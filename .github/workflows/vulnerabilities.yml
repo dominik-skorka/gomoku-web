@@ -1,0 +1,48 @@
+name: Vulnerabilities
+
+# Looks for known vulnerabilities in the packages of pnpm-lock.yaml and in the
+# image built from the commit.  New ones are published without any change here,
+# hence the weekly run.  Not a required check, for the same reason.  The
+# published image that the website runs is checked by gomoku-deploy.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "47 5 * * 1" # Mondays, 05:47 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vulnerabilities-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Third-party actions are pinned to commit SHAs.
+jobs:
+  packages:
+    name: packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dominik-skorka/gomoku-deploy/actions/known-vulnerabilities@e60aec24d1c7657d30ecbb207be9962b81c6b7c3 # main
+        with:
+          lockfiles: pnpm-lock.yaml
+
+  # Not `image`: a job of ci.yml has that name, and it is a required check.
+  image-vulnerabilities:
+    name: image vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag gomoku-web:local .
+      - uses: dominik-skorka/gomoku-deploy/actions/known-vulnerabilities@e60aec24d1c7657d30ecbb207be9962b81c6b7c3 # main
+        with:
+          image: gomoku-web:local
