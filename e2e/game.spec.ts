@@ -1863,3 +1863,27 @@ test("load: a bad file is explained and the game on screen stays", async ({ page
   await startDefault(page);
   await expect(page.getByRole("application", { name: /15×15/ })).toBeVisible();
 });
+
+for (const name of ["Resign", "New game", "Difficulty levels"]) {
+  test(`dialog ${name}: the close event of the last opening does not close it again`, async ({ page }) => {
+    await startGame(page, "Human", "Human");
+    await tap(page, 7, 7);
+    const opener = page.getByRole("button", { name }).filter({ visible: true }).first();
+    await opener.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    // The browser reports a closing in a later task: reopen it before that.
+    await dialog.evaluate(
+      async (d: HTMLDialogElement, button) => {
+        const reported = new Promise((done) => d.addEventListener("close", done, { once: true }));
+        d.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        for (let i = 0; d.open && i < 1000; i++) await Promise.resolve();
+        if (d.open) throw new Error("Escape did not close the dialog");
+        (button as HTMLElement).click();
+        await reported;
+      },
+      await opener.elementHandle(),
+    );
+    await expect(dialog).toBeVisible();
+  });
+}
