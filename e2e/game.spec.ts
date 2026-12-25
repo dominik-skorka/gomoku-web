@@ -1885,5 +1885,10 @@ for (const name of ["Resign", "New game", "Difficulty levels"]) {
       await opener.elementHandle(),
     );
     await expect(dialog).toBeVisible();
+    // A closing that only the browser reports, with no key or click, still counts.
+    await dialog.evaluate((d: HTMLDialogElement) => d.close());
+    await expect(dialog).toBeHidden();
+    await opener.click();
+    await expect(dialog).toBeVisible();
   });
 }
