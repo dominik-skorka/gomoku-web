@@ -107,7 +107,8 @@ test("about: the close event of the last opening does not close it again", async
   await dialog(page).evaluate(async (d: HTMLDialogElement) => {
     const reported = new Promise((done) => d.addEventListener("close", done, { once: true }));
     d.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    while (d.open) await Promise.resolve();
+    for (let i = 0; d.open && i < 1000; i++) await Promise.resolve();
+    if (d.open) throw new Error("Escape did not close the dialog");
     document.querySelector<HTMLElement>("footer button")?.click();
     await reported;
   });
