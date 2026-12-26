@@ -45,7 +45,8 @@ async function setUp(page: Page, manifest: object | null = release) {
   return rust;
 }
 
-const opener = (page: Page) => page.getByRole("contentinfo").getByRole("button");
+const footer = (page: Page) => page.getByRole("contentinfo");
+const opener = (page: Page) => footer(page).getByRole("button", { name: "About" });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "About" });
 const row = (page: Page, label: string) => dialog(page).getByRole("listitem").filter({ hasText: label });
 
@@ -168,3 +169,66 @@ test("about: long names and versions do not make it scroll sideways", async ({ p
   const name = dialog(page).getByText("Python server", { exact: true });
   expect(await name.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(30);
 });
+
+const LINKEDIN = "https://www.linkedin.com/in/dominik-skorka/";
+const reportLink = (page: Page) => dialog(page).getByRole("link", { name: "Report a problem on GitHub (new tab)" });
+
+test("about: the footer and the dialog name the author", async ({ page }) => {
+  await setUp(page);
+  await expect(footer(page)).toContainText("Author:");
+  const inFooter = footer(page).getByRole("link", { name: "Dominik Skórka (new tab)" });
+  await opener(page).click();
+  await expect(dialog(page)).toContainText("Dominik Skórka");
+  const inDialog = dialog(page).getByRole("link", { name: "LinkedIn profile (new tab)" });
+  for (const link of [inFooter, inDialog]) {
+    await expect(link).toHaveAttribute("href", LINKEDIN);
+    await expect(link).toHaveAttribute("target", "_blank");
+  }
+  // The links of the versions have no icon that says so.
+  await expect(row(page, "Python server").getByRole("link", { name: "0.6.0" })).toHaveAccessibleDescription(
+    "(new tab)",
+  );
+});
+
+test("about: a problem is reported with the versions and the browser, by keyboard", async ({ page }) => {
+  const rust = await setUp(page);
+  rust.revision = null;
+  const report = footer(page).getByRole("button", { name: "Report a problem" });
+  await report.focus();
+  await page.keyboard.press("Enter");
+  await expect(reportLink(page)).toBeFocused();
+  await expect(reportLink(page)).toHaveAttribute("target", "_blank");
+  await expect(row(page, "Rust server")).toContainText("does not answer");
+
+  const url = new URL((await reportLink(page).getAttribute("href")) ?? "");
+  expect(url.origin + url.pathname).toBe("https://github.com/dominik-skorka/gomoku-deploy/issues/new");
+  expect([...url.searchParams.keys()]).toEqual(["template", "versions", "browser"]);
+  expect(url.searchParams.get("template")).toBe("problem.yml");
+  expect(url.searchParams.get("versions")).toContain("Gomoku 0.1.0-beta.1 (2027-01-10)\nPage: ");
+  expect(url.searchParams.get("versions")).toContain("\nPython server: 0.6.0, 111111111111, part of this version\n");
+  expect(url.searchParams.get("versions")).toContain("\nRust server: does not answer");
+  expect(url.searchParams.get("browser")).toBe(await page.evaluate(() => navigator.userAgent));
+
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeHidden();
+  await expect(report).toBeFocused();
+});
+
+for (const [locale, names] of [
+  ["en-US", ["About", "Report a problem", "Author:"]],
+  ["pl-PL", ["O stronie", "Zgłoś problem", "Autor:"]],
+] as const) {
+  test.describe(locale, () => {
+    test.use({ locale });
+    test("about: the footer fits a narrow phone", async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 740 });
+      await setUp(page);
+      for (const name of names) await expect(footer(page)).toContainText(name);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+      await footer(page).getByRole("button").nth(1).click();
+      const box = page.getByRole("dialog");
+      await expect(box).toBeVisible();
+      expect(await box.evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
+    });
+  });
+}

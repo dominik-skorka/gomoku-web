@@ -1,30 +1,53 @@
 import { clsx } from "clsx";
 import type { ComponentProps, ReactNode } from "react";
+import { t } from "../lib/i18n";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
+/** The look of a button, also for a link. */
+export function buttonClass(variant: Variant = "secondary", icon = false, className?: string) {
+  return clsx(
+    "inline-flex h-10 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition",
+    icon ? "w-10" : "px-4",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+    "disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.97]",
+    variant === "primary" && "bg-accent text-accent-fg shadow-sm hover:brightness-110",
+    variant === "secondary" && "border border-line bg-surface-strong hover:bg-surface",
+    variant === "ghost" && "hover:bg-surface",
+    variant === "danger" && "bg-red-600 text-white shadow-sm hover:bg-red-700 dark:hover:bg-red-500",
+    className,
+  );
+}
+
 export function Button({
-  variant = "secondary",
-  icon = false,
+  variant,
+  icon,
   className,
   ...props
 }: ComponentProps<"button"> & { variant?: Variant; icon?: boolean }) {
+  return <button type="button" className={buttonClass(variant, icon, className)} {...props} />;
+}
+
+/** The look of a link in a text, also for a button. */
+export const linkClass =
+  "rounded underline decoration-line underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+/** Marks a link to another site: it opens a new tab, so that the game stays. */
+export function NewTabIcon() {
   return (
-    <button
-      type="button"
-      className={clsx(
-        "inline-flex h-10 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition",
-        icon ? "w-10" : "px-4",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-        "disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.97]",
-        variant === "primary" && "bg-accent text-accent-fg shadow-sm hover:brightness-110",
-        variant === "secondary" && "border border-line bg-surface-strong hover:bg-surface",
-        variant === "ghost" && "hover:bg-surface",
-        variant === "danger" && "bg-red-600 text-white shadow-sm hover:bg-red-700 dark:hover:bg-red-500",
-        className,
-      )}
-      {...props}
-    />
+    <svg
+      viewBox="0 0 24 24"
+      className="size-3 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      role="img"
+      aria-label={t.newTab}
+    >
+      <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    </svg>
   );
 }
 

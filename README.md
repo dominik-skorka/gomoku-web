@@ -110,8 +110,8 @@ image built from the commit it fails for a serious one that has a fix.
 
 ## Releases
 
-The version in the footer of the page opens "About", which shows the version
-and commit of the page and of each server that it uses.
+"About" in the footer of the page shows the author, a link to report a problem,
+and the version and commit of the page and of each server that it uses.
 
 [CHANGELOG.md](CHANGELOG.md) says what changed in each version. CI publishes a
 version as a tag and a [GitHub Release](https://github.com/dominik-skorka/gomoku-web/releases)
