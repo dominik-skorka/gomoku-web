@@ -94,7 +94,8 @@ shows only what runs.
 A problem is reported on GitHub, in the form
 `.github/ISSUE_TEMPLATE/problem.yml` of gomoku-deploy.  The page only links to
 it, with the text that "Copy" gives and the browser's user agent in the
-parameters `versions` and `browser`; GitHub fills in the fields that have these
+parameters `versions` and `browser`; until everything has answered, the text
+has what is known by then.  GitHub fills in the fields that have these
 ids.  The name of the file and the two ids are the contract between the two
 repositories.  Nothing is sent before the user sends the form.
 
