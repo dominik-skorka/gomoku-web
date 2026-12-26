@@ -73,7 +73,7 @@ export function AboutDialog({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const reportRef = useRef<HTMLAnchorElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [copied, setCopied] = useState<"yes" | "refused" | null>(null);
@@ -90,9 +90,7 @@ export function AboutDialog({
     })),
   });
   const manifest = manifestQuery.data ?? null;
-  // Compared only with an answer about the manifest: until then nothing differs.
-  const waiting = manifestQuery.isFetching;
-  const rows = [
+  const rowsWhile = (waiting: boolean) => [
     aboutRow(
       t.aboutPage,
       waiting ? "asking" : { name: PAGE, version: __APP_VERSION__, revision: __GIT_SHA__ },
@@ -104,8 +102,15 @@ export function AboutDialog({
       return aboutRow(label ? t.aboutServer(label) : t.aboutOnlyServer, running, manifest);
     }),
   ];
+  // Compared only with an answer about the manifest: until then nothing differs.
+  const rows = rowsWhile(manifestQuery.isFetching);
   const complete = rows.every((row) => row.state !== "asking");
   const text = aboutText(manifest, rows, stateText);
+  // A report does not wait for every server: one that is silent may be the
+  // problem.  It says what is known by now.
+  const reported = aboutText(manifest, rowsWhile(false), (state) =>
+    state === "asking" ? t.aboutNoAnswerYet : stateText(state),
+  );
 
   useEffect(() => {
     const d = ref.current;
@@ -113,8 +118,9 @@ export function AboutDialog({
     if (open && !d.open) {
       setCopied(null);
       d.showModal();
-      // The browser would choose a link that is left from the last opening.
-      (report ? reportRef : closeRef).current?.focus();
+      // The browser would choose the first link; "Close" would scroll a low
+      // window to the end.
+      (report ? reportRef : titleRef).current?.focus();
     } else if (!open && d.open) d.close();
   }, [open, report]);
 
@@ -144,7 +150,7 @@ export function AboutDialog({
     >
       <div className="flex flex-col gap-4 p-5 text-sm sm:p-6">
         <div>
-          <h2 id="about-title" className="text-xl font-bold tracking-tight">
+          <h2 ref={titleRef} tabIndex={-1} id="about-title" className="outline-none text-xl font-bold tracking-tight">
             {t.aboutTitle}
           </h2>
           {manifest && (
@@ -172,10 +178,9 @@ export function AboutDialog({
         <section>
           <h3 className="font-semibold">{t.aboutProblem}</h3>
           <p className="mt-1 text-muted">{t.aboutProblemNote}</p>
-          {/* Not held back until every server has answered: one that does not may be the problem. */}
           <a
             ref={reportRef}
-            href={reportUrl(text, navigator.userAgent)}
+            href={reportUrl(reported, navigator.userAgent)}
             target="_blank"
             rel="noreferrer"
             className={buttonClass("secondary", false, "mt-3")}
@@ -214,7 +219,7 @@ export function AboutDialog({
           <Button onClick={copy} disabled={!complete}>
             {t.aboutCopy}
           </Button>
-          <Button ref={closeRef} variant="primary" onClick={onClose}>
+          <Button variant="primary" onClick={onClose}>
             {t.close}
           </Button>
         </div>

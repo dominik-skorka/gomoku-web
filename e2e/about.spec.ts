@@ -48,6 +48,7 @@ async function setUp(page: Page, manifest: object | null = release) {
 const footer = (page: Page) => page.getByRole("contentinfo");
 const opener = (page: Page) => footer(page).getByRole("button", { name: "About" });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "About" });
+const title = (page: Page) => dialog(page).getByRole("heading", { name: "About" });
 const row = (page: Page, label: string) => dialog(page).getByRole("listitem").filter({ hasText: label });
 
 test("about: names what is running and compares it with the manifest", async ({ page }) => {
@@ -88,16 +89,16 @@ test("about: by keyboard; Escape closes it and gives the focus back", async ({ p
   await setUp(page);
   await opener(page).focus();
   await page.keyboard.press("Enter");
-  await expect(dialog(page).getByRole("button", { name: "Close" })).toBeFocused();
+  await expect(title(page)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
   await expect(opener(page)).toBeFocused();
 
   // Not the link to the release, which is there at once this time.
   await page.keyboard.press("Enter");
-  await expect(dialog(page).getByRole("button", { name: "Close" })).toBeFocused();
+  await expect(title(page)).toBeFocused();
   await expect(row(page, "Python server")).toContainText("part of this version");
-  await expect(dialog(page).getByRole("button", { name: "Close" })).toBeFocused();
+  await expect(title(page)).toBeFocused();
 });
 
 test("about: the close event of the last opening does not close it again", async ({ page }) => {
@@ -199,6 +200,7 @@ test("about: a problem is reported with the versions and the browser, by keyboar
   await expect(reportLink(page)).toBeFocused();
   await expect(reportLink(page)).toHaveAttribute("target", "_blank");
   await expect(row(page, "Rust server")).toContainText("does not answer");
+  await expect(row(page, "Python server")).toContainText("part of this version");
 
   const url = new URL((await reportLink(page).getAttribute("href")) ?? "");
   expect(url.origin + url.pathname).toBe("https://github.com/dominik-skorka/gomoku-deploy/issues/new");
@@ -212,6 +214,38 @@ test("about: a problem is reported with the versions and the browser, by keyboar
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
   await expect(report).toBeFocused();
+});
+
+test("about: a report does not wait for the manifest or a silent server", async ({ page }) => {
+  const rust = await setUp(page);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  rust.hold = held;
+  await page.route("**/config/release.json", async (route) => {
+    await held;
+    await route.fulfill({ json: release });
+  });
+  await footer(page).getByRole("button", { name: "Report a problem" }).click();
+  const versions = async () =>
+    new URL((await reportLink(page).getAttribute("href")) ?? "").searchParams.get("versions");
+  await expect
+    .poll(versions)
+    .toMatch(
+      /^Gomoku\nPage: \d+\.\d+\.\d+.*, [0-9a-f]{7,12}.*\nPython server: 0\.0\.9, 111111111111\nRust server: no answer yet$/,
+    );
+  await expect(row(page, "Page")).toContainText("asking…");
+  answer();
+  await expect.poll(versions).toContain("\nRust server: 0.1.0 +12, 222222222222, part of this version");
+});
+
+test("about: in a low window it opens at its top", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await setUp(page);
+  await opener(page).click();
+  await expect(row(page, "Python server")).toContainText("part of this version");
+  await expect(title(page)).toBeInViewport();
 });
 
 for (const [locale, names] of [
