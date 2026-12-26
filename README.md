@@ -4,6 +4,9 @@ The browser game: React 19 + Vite 8 + TypeScript + Tailwind CSS 4. It keeps
 the game state itself and asks the API (`POST /api/v1/move`) for engine
 moves. Architecture and decisions: [docs/WEB_ARCHITECTURE.md](docs/WEB_ARCHITECTURE.md).
 
+Part of the [Gomoku project](https://github.com/dominik-skorka/gomoku-deploy): start there for
+the map of all repositories and the documentation of the whole.
+
 The engines are in two other repositories, [gomoku](https://github.com/dominik-skorka/gomoku) (Python) and
 [gomoku-rs](https://github.com/dominik-skorka/gomoku-rs) (Rust); both serve the same REST API. The whole site
 (this page, both servers and the proxy) is run by
