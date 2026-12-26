@@ -2,6 +2,21 @@
 
 What changes for users of the page, newest version first. A version has a section `## X.Y.Z - YYYY-MM-DD`, written by the pull request that releases it; its text becomes the text of the [GitHub Release](https://github.com/dominik-skorka/gomoku-web/releases). Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.2.0 - 2026-12-26
+
+New:
+
+- "Report a problem" in the footer opens "About" at a button to a form on GitHub, with the versions of the website and your browser already filled in. The page itself sends nothing. Reports are public and need a GitHub account ([#31](https://github.com/dominik-skorka/gomoku-web/pull/31)).
+- The author, with a link to the LinkedIn profile, in the footer and in "About" ([#31](https://github.com/dominik-skorka/gomoku-web/pull/31)).
+
+Changed:
+
+- "About" in the footer opens the versions; the footer no longer shows the version itself ([#31](https://github.com/dominik-skorka/gomoku-web/pull/31)).
+
+The author and the address of the form are part of the page, also in a copy that you host yourself.
+
+Internal: a link to the whole project in the README ([#28](https://github.com/dominik-skorka/gomoku-web/pull/28)).
+
 ## 0.1.1 - 2026-12-25
 
 - A dialog that is closed and opened again quickly stays open: "About", the level settings, a new game and resigning ([#20](https://github.com/dominik-skorka/gomoku-web/pull/20), [#22](https://github.com/dominik-skorka/gomoku-web/pull/22)).
