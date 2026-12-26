@@ -48,6 +48,7 @@ export interface Row {
 }
 
 const GITHUB = "https://github.com/dominik-skorka";
+export const AUTHOR = { name: "Dominik Skórka", linkedIn: "https://www.linkedin.com/in/dominik-skorka/" };
 export const PAGE = "gomoku-web";
 /** The only ones that are linked: a name in a file or an answer makes no address. */
 const COMPONENTS = ["gomoku", "gomoku-rs", PAGE];
@@ -146,6 +147,14 @@ export function aboutRow(label: string, running: Running, manifest: Manifest | n
 /** The release of the website, null between releases. */
 export function releaseUrl({ version }: Manifest): string | null {
   return RELEASE.test(version) ? `${GITHUB}/gomoku-deploy/releases/tag/v${version}` : null;
+}
+
+/**
+ * The form for a problem, `.github/ISSUE_TEMPLATE/problem.yml` of gomoku-deploy.
+ * GitHub fills each field in from the parameter that has its id.
+ */
+export function reportUrl(versions: string, browser: string): string {
+  return `${GITHUB}/gomoku-deploy/issues/new?${new URLSearchParams({ template: "problem.yml", versions, browser })}`;
 }
 
 /** "0.1.0 +12": twelve commits after 0.1.0. */

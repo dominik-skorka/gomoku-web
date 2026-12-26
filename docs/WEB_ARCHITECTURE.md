@@ -13,7 +13,7 @@ ADR-5 and ADR-6) is described in
 | Replaceable alone | The page is one image, built, upgraded and restarted without the servers |
 | Survives failures | The game is in the browser, so a server can restart during it; one that is down only hides its engines |
 | Modern look on phone, tablet and laptop | React SPA, responsive layout, SVG board, light/dark theme |
-| Versioned | `package.json` version and Git commit in the footer and in `/version.json`; "About" shows every component |
+| Versioned | `package.json` version and Git commit in "About" and in `/version.json`; "About" shows every component |
 | Observable | `/healthz` in the container |
 
 ## Components
@@ -44,7 +44,7 @@ flowchart LR
 
 The page is a React 19 single-page application (Vite 8, TypeScript 6,
 Tailwind CSS 4, Motion), built once into static files that Caddy serves in
-the image `gomoku-web`.  It shows the same build in its footer and in
+the image `gomoku-web`.  It shows the same build in "About" and in
 `GET /version.json`: the version of `package.json` and the Git commit.
 
 An open page goes on running the code it was loaded with.  So it asks for
@@ -56,9 +56,10 @@ builds.  If they differ, a notice offers to refresh.  The page never reloads
 by itself: that would lose the game, which it does not keep.  Changes of
 `config.json` or the texts alone do not count as a new version.
 
-The version in the footer opens "About" (`src/components/AboutDialog.tsx`,
-`src/lib/about.ts`): the version of the website, and the version and commit
-of the page and of each server in `config.json`.  It joins two sources, each
+The footer opens "About" (`src/components/AboutDialog.tsx`,
+`src/lib/about.ts`): the author, a link to report a problem, the version of
+the website, and the version and commit of the page and of each server in
+`config.json`.  It joins two sources, each
 asked whenever the dialog opens:
 
 - **What runs.** The page knows its own build.  A server says it in `engine`
@@ -89,6 +90,14 @@ characters of its own commit, so a shorter commit than that counts as
 different.  A missing manifest is answered with the page itself; that, or a
 file that does not have these fields, counts as no manifest, and "About"
 shows only what runs.
+
+A problem is reported on GitHub, in the form
+`.github/ISSUE_TEMPLATE/problem.yml` of gomoku-deploy.  The page only links to
+it, with the text that "Copy" gives and the browser's user agent in the
+parameters `versions` and `browser`; until everything has answered, the text
+has what is known by then.  GitHub fills in the fields that have these
+ids.  The name of the file and the two ids are the contract between the two
+repositories.  Nothing is sent before the user sends the form.
 
 The start screen has an easter egg ([gomoku#120](https://github.com/dominik-skorka/gomoku/issues/120)): left idle for
 `idleDefragSeconds` (config.json, default 30, `0` = off), the board turns

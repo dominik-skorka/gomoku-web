@@ -12,7 +12,7 @@ import { NewGameDialog } from "./components/NewGameDialog";
 import { NewVersion } from "./components/NewVersion";
 import { PlayerBar } from "./components/PlayerBar";
 import { ResignDialog } from "./components/ResignDialog";
-import { Button, Card } from "./components/ui";
+import { Button, Card, linkClass, NewTabIcon } from "./components/ui";
 import { COLORS, type DefragAction, kindAt } from "./defrag/defrag";
 import { useDefrag, useIdle } from "./defrag/useDefrag";
 import { levelById, serverOf } from "./game/levels";
@@ -29,11 +29,14 @@ import {
   sideToMove,
 } from "./game/state";
 import { useGame } from "./game/useGame";
+import { AUTHOR } from "./lib/about";
 import { config } from "./lib/config";
 import { downloadJson } from "./lib/download";
 import { t } from "./lib/i18n";
 import { loadProblemText, statusText } from "./lib/status";
 import { useTheme } from "./lib/theme";
+
+const footerLink = `${linkClass} inline-flex min-h-6 items-center gap-1 hover:text-fg`;
 
 const SETTINGS_KEY = "gomoku.settings";
 
@@ -139,7 +142,7 @@ export function App({ script }: { script: string }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [loadNote, setLoadNote] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
+  const [about, setAbout] = useState<"about" | "report" | null>(null);
   const [hint, setHint] = useState<Cell | null>(null);
   const [hintLoading, setHintLoading] = useState(false);
 
@@ -149,7 +152,7 @@ export function App({ script }: { script: string }) {
   const [defrag, dispatchDefrag] = useDefrag();
   useIdle(
     config.idleDefragSeconds * 1000,
-    !state.started && defrag === null && !dialogOpen && !settingsOpen && !aboutOpen,
+    !state.started && defrag === null && !dialogOpen && !settingsOpen && about === null,
     () => dispatchDefrag({ type: "start", size: state.settings.size }),
   );
   // Exit and OK remove the window with the focused button: hand focus to the
@@ -380,15 +383,20 @@ export function App({ script }: { script: string }) {
         </aside>
       </main>
 
-      <footer className="mx-auto w-full max-w-6xl px-4 pb-4 text-xs text-muted">
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => setAboutOpen(true)}
-          className="rounded underline decoration-line underline-offset-4 hover:text-fg hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {t.version} {__APP_VERSION__} ({__GIT_SHA__})
+      {/* As high as one line and its padding: the wide layout fills the window exactly. */}
+      <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-5 px-4 pb-2 text-xs text-muted">
+        <button type="button" aria-haspopup="dialog" onClick={() => setAbout("about")} className={footerLink}>
+          {t.aboutTitle}
         </button>
+        <button type="button" aria-haspopup="dialog" onClick={() => setAbout("report")} className={footerLink}>
+          {t.report}
+        </button>
+        <span className="inline-flex items-center gap-1">
+          {t.author}:
+          <a href={AUTHOR.linkedIn} target="_blank" rel="noreferrer" title="LinkedIn" className={footerLink}>
+            {AUTHOR.name} <NewTabIcon />
+          </a>
+        </span>
       </footer>
 
       <NewVersion script={script} hasGame={state.moves.length > 0} onLater={focusNewGame} />
@@ -402,7 +410,7 @@ export function App({ script }: { script: string }) {
         onClose={() => setResignOpen(false)}
       />
 
-      <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      <AboutDialog open={about !== null} report={about === "report"} onClose={() => setAbout(null)} />
 
       <LevelSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 

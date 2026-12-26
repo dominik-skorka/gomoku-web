@@ -2,6 +2,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
+  AUTHOR,
   aboutRow,
   aboutText,
   PAGE,
@@ -10,11 +11,12 @@ import {
   readEngine,
   readManifest,
   releaseUrl,
+  reportUrl,
   versionText,
 } from "../lib/about";
 import { apiServers } from "../lib/config";
 import { t } from "../lib/i18n";
-import { Button } from "./ui";
+import { Button, buttonClass, linkClass, NewTabIcon } from "./ui";
 
 const stateText = (state: RowState): string =>
   ({
@@ -30,12 +32,8 @@ const stateText = (state: RowState): string =>
 function Link({ href, children }: { href: string | null; children: ReactNode }) {
   if (!href) return children;
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="rounded underline decoration-line underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-    >
+    // Many small links in a list: a description instead of an icon on each.
+    <a href={href} target="_blank" rel="noreferrer" title={t.newTab} className={linkClass}>
       {children}
     </a>
   );
@@ -59,13 +57,24 @@ function Component({ row }: { row: Row }) {
 }
 
 /**
- * Versions of the website and of what it is made of.  Each server is asked
+ * Who made the website, where to report a problem, and the versions of the
+ * website and of what it is made of.  Each server is asked
  * whenever the dialog opens, so it shows what is running now, not what the
  * manifest says should be.
  */
-export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AboutDialog({
+  open,
+  report,
+  onClose,
+}: {
+  open: boolean;
+  /** Opened to report a problem: the focus starts there. */
+  report: boolean;
+  onClose: () => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const reportRef = useRef<HTMLAnchorElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [copied, setCopied] = useState<"yes" | "refused" | null>(null);
   const servers = apiServers();
@@ -81,9 +90,7 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
     })),
   });
   const manifest = manifestQuery.data ?? null;
-  // Compared only with an answer about the manifest: until then nothing differs.
-  const waiting = manifestQuery.isFetching;
-  const rows = [
+  const rowsWhile = (waiting: boolean) => [
     aboutRow(
       t.aboutPage,
       waiting ? "asking" : { name: PAGE, version: __APP_VERSION__, revision: __GIT_SHA__ },
@@ -95,8 +102,15 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
       return aboutRow(label ? t.aboutServer(label) : t.aboutOnlyServer, running, manifest);
     }),
   ];
+  // Compared only with an answer about the manifest: until then nothing differs.
+  const rows = rowsWhile(manifestQuery.isFetching);
   const complete = rows.every((row) => row.state !== "asking");
   const text = aboutText(manifest, rows, stateText);
+  // A report does not wait for every server: one that is silent may be the
+  // problem.  It says what is known by now.
+  const reported = aboutText(manifest, rowsWhile(false), (state) =>
+    state === "asking" ? t.aboutNoAnswerYet : stateText(state),
+  );
 
   useEffect(() => {
     const d = ref.current;
@@ -104,10 +118,11 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
     if (open && !d.open) {
       setCopied(null);
       d.showModal();
-      // The browser would choose a link that is left from the last opening.
-      closeRef.current?.focus();
+      // The browser would choose the first link; "Close" would scroll a low
+      // window to the end.
+      (report ? reportRef : titleRef).current?.focus();
     } else if (!open && d.open) d.close();
-  }, [open]);
+  }, [open, report]);
 
   // Without HTTPS a browser has no clipboard: the text is there to be copied by hand.
   useEffect(() => {
@@ -135,7 +150,7 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
     >
       <div className="flex flex-col gap-4 p-5 text-sm sm:p-6">
         <div>
-          <h2 id="about-title" className="text-xl font-bold tracking-tight">
+          <h2 ref={titleRef} tabIndex={-1} id="about-title" className="outline-none text-xl font-bold tracking-tight">
             {t.aboutTitle}
           </h2>
           {manifest && (
@@ -145,7 +160,42 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
             </p>
           )}
         </div>
-        <ul aria-label={t.aboutComponents} aria-busy={!complete} className="divide-y divide-line border-y border-line">
+        <section>
+          <h3 className="font-semibold">{t.author}</h3>
+          <p className="mt-1">
+            {AUTHOR.name}
+            <span className="text-muted"> · </span>
+            <a
+              href={AUTHOR.linkedIn}
+              target="_blank"
+              rel="noreferrer"
+              className={`${linkClass} inline-flex items-center gap-1`}
+            >
+              {t.aboutLinkedIn} <NewTabIcon />
+            </a>
+          </p>
+        </section>
+        <section>
+          <h3 className="font-semibold">{t.aboutProblem}</h3>
+          <p className="mt-1 text-muted">{t.aboutProblemNote}</p>
+          <a
+            ref={reportRef}
+            href={reportUrl(reported, navigator.userAgent)}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonClass("secondary", false, "mt-3")}
+          >
+            {t.aboutReport} <NewTabIcon />
+          </a>
+        </section>
+        <h3 id="about-versions" className="-mb-2 font-semibold">
+          {t.aboutVersions}
+        </h3>
+        <ul
+          aria-labelledby="about-versions"
+          aria-busy={!complete}
+          className="divide-y divide-line border-y border-line"
+        >
           {rows.map((row, i) => (
             // The page, then the servers; two of them may have the same label.
             <Component key={servers[i - 1]?.id ?? "/"} row={row} />
@@ -169,7 +219,7 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
           <Button onClick={copy} disabled={!complete}>
             {t.aboutCopy}
           </Button>
-          <Button ref={closeRef} variant="primary" onClick={onClose}>
+          <Button variant="primary" onClick={onClose}>
             {t.close}
           </Button>
         </div>
