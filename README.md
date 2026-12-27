@@ -128,3 +128,8 @@ release gives that same image its version as a second name.
 This repository was split off from `gomoku` with its history. Numbers in the
 comments and tests that came with it, such as `#243`, mean
 [issues of `gomoku`](https://github.com/dominik-skorka/gomoku/issues).
+
+## AI diligence statement
+
+This project is developed with AI assistance. See the
+[AI diligence statement of the project](https://github.com/dominik-skorka/gomoku-deploy#ai-diligence-statement).
