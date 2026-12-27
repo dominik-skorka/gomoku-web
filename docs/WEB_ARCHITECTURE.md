@@ -13,7 +13,7 @@ ADR-5 and ADR-6) is described in
 | Replaceable alone | The page is one image, built, upgraded and restarted without the servers |
 | Survives failures | The game is in the browser, so a server can restart during it; one that is down only hides its engines |
 | Modern look on phone, tablet and laptop | React SPA, responsive layout, SVG board, light/dark theme |
-| Versioned | `package.json` version and Git commit in "About" and in `/version.json`; "About" shows every component |
+| Versioned | `package.json` version and Git commit in the footer and in `/version.json`; "About" shows every component |
 | Observable | `/healthz` in the container |
 
 ## Components
@@ -44,7 +44,7 @@ flowchart LR
 
 The page is a React 19 single-page application (Vite 8, TypeScript 6,
 Tailwind CSS 4, Motion), built once into static files that Caddy serves in
-the image `gomoku-web`.  It shows the same build in "About" and in
+the image `gomoku-web`.  It shows the same build in its footer and in
 `GET /version.json`: the version of `package.json` and the Git commit.
 
 An open page goes on running the code it was loaded with.  So it asks for

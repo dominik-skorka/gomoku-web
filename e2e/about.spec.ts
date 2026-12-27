@@ -174,6 +174,18 @@ test("about: long names and versions do not make it scroll sideways", async ({ p
 const LINKEDIN = "https://www.linkedin.com/in/dominik-skorka/";
 const reportLink = (page: Page) => dialog(page).getByRole("link", { name: "Report a problem on GitHub (new tab)" });
 
+test('about: the footer shows the version and commit of the page, as "About" does', async ({ page }) => {
+  await setUp(page);
+  const shown = await footer(page)
+    .getByText(/^Version /)
+    .textContent();
+  const [, version = "", commit = ""] = /^Version (\d+\.\d+\.\d+\S*) \(([0-9a-f]{7,12})\)$/.exec(shown ?? "") ?? [];
+  expect(version, `"${shown}" is not a version and a commit`).not.toBe("");
+  await opener(page).click();
+  await expect(row(page, "Page")).toContainText(version);
+  await expect(row(page, "Page")).toContainText(commit);
+});
+
 test("about: the footer and the dialog name the author", async ({ page }) => {
   await setUp(page);
   await expect(footer(page)).toContainText("Author:");
@@ -249,8 +261,8 @@ test("about: in a low window it opens at its top", async ({ page }) => {
 });
 
 for (const [locale, names] of [
-  ["en-US", ["About", "Report a problem", "Author:"]],
-  ["pl-PL", ["O stronie", "Zgłoś problem", "Autor:"]],
+  ["en-US", ["About", "Report a problem", "Author:", "Version "]],
+  ["pl-PL", ["O stronie", "Zgłoś problem", "Autor:", "Wersja "]],
 ] as const) {
   test.describe(locale, () => {
     test.use({ locale });
