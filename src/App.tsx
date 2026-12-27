@@ -397,6 +397,10 @@ export function App({ script }: { script: string }) {
             {AUTHOR.name} <NewTabIcon />
           </a>
         </span>
+        {/* The last one, so that on a phone it is what moves to a second line. */}
+        <span className="inline-flex min-h-6 items-center tabular-nums sm:ml-auto">
+          {t.version} {__APP_VERSION__} ({__GIT_SHA__})
+        </span>
       </footer>
 
       <NewVersion script={script} hasGame={state.moves.length > 0} onLater={focusNewGame} />
