@@ -81,7 +81,8 @@ function Tabs({ selected, onSelect }: { selected: Tab; onSelect: (tab: Tab) => v
           type="button"
           role="tab"
           id={`about-tab-${tab}`}
-          aria-controls={`about-${tab}`}
+          // The panel of the other tab is not there.
+          aria-controls={tab === selected ? `about-${tab}` : undefined}
           aria-selected={tab === selected}
           tabIndex={tab === selected ? 0 : -1}
           onClick={() => onSelect(tab)}
@@ -152,6 +153,7 @@ export function AboutDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const overviewRef = useRef<HTMLDivElement>(null);
   const reportRef = useRef<HTMLAnchorElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [copied, setCopied] = useState<"yes" | "refused" | null>(null);
@@ -200,6 +202,8 @@ export function AboutDialog({
     if (open && !d.open) {
       setCopied(null);
       d.showModal();
+      // It keeps where it was scrolled to when the dialog was closed.
+      if (overviewRef.current) overviewRef.current.scrollTop = 0;
       // The browser would choose the first link; "Close" would scroll a low
       // window to the end.
       (report ? reportRef : titleRef).current?.focus();
@@ -232,9 +236,11 @@ export function AboutDialog({
       onClick={(e) => e.target === ref.current && onClose()}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
       aria-labelledby="about-title"
-      // With tabs the height is fixed, so that the window does not jump between them.
+      // With tabs the height is fixed, so that the window does not jump between
+      // them.  In a low window all of it scrolls: title and buttons would leave
+      // no room for the content.
       className={clsx(
-        "m-auto w-[min(100vw-2rem,28rem)] flex-col overflow-hidden rounded-3xl border border-line bg-surface-strong p-0 text-sm text-fg shadow-2xl open:flex",
+        "m-auto w-[min(100vw-2rem,28rem)] flex-col overflow-hidden rounded-3xl border border-line bg-surface-strong p-0 text-sm text-fg shadow-2xl open:flex low:overflow-y-auto",
         changelog ? "h-[min(calc(100dvh-2rem),42rem)]" : "max-h-[calc(100dvh-2rem)]",
       )}
     >
@@ -251,10 +257,11 @@ export function AboutDialog({
         {changelog && <Tabs selected={tab} onSelect={setChosen} />}
       </div>
       <div
+        ref={overviewRef}
         id="about-overview"
         {...(changelog && { role: "tabpanel", "aria-labelledby": "about-tab-overview" })}
         hidden={tab !== "overview"}
-        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6"
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 low:flex-none low:overflow-visible"
       >
         <section>
           <h3 className="font-semibold">{t.author}</h3>
@@ -308,13 +315,12 @@ export function AboutDialog({
           />
         )}
       </div>
-      {changelog && (
+      {changelog && tab === "changelog" && (
         <div
           id="about-changelog"
           role="tabpanel"
           aria-labelledby="about-tab-changelog"
-          hidden={tab !== "changelog"}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 low:flex-none low:overflow-visible"
         >
           <Changelog versions={changelog} running={manifest?.version} />
         </div>

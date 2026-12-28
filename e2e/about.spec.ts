@@ -348,6 +348,43 @@ test("about: the tabs by keyboard; every opening starts on the first one", async
   await expect(reportLink(page)).toBeFocused();
 });
 
+test("about: it opens at its top again after scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 560 });
+  await serveChangelog(page);
+  await setUp(page);
+  await opener(page).click();
+  await expect(row(page, "Python server")).toContainText("part of this version");
+  const panel = dialog(page).getByRole("tabpanel");
+  const scrolled = () => panel.evaluate((e) => e.scrollTop);
+  const scrollDown = () => panel.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  await scrollDown();
+  expect(await scrolled()).toBeGreaterThan(0);
+  await tab(page, "Changelog").click();
+  expect(await scrolled()).toBe(0);
+  await scrollDown();
+  expect(await scrolled()).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeHidden();
+  await opener(page).click();
+  expect(await scrolled()).toBe(0);
+  await tab(page, "Changelog").click();
+  expect(await scrolled()).toBe(0);
+});
+
+test("about: in a low window title and buttons scroll with the content", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await serveChangelog(page);
+  await setUp(page);
+  await opener(page).click();
+  await tab(page, "Changelog").click();
+  await expect(title(page)).toBeInViewport();
+  await dialog(page).getByText("Faster moves.").scrollIntoViewIfNeeded();
+  await dialog(page).evaluate((d) => d.scrollTo(0, d.scrollHeight));
+  await expect(title(page)).not.toBeInViewport();
+  await expect(dialog(page).getByRole("button", { name: "Close" })).toBeInViewport();
+  expect(await dialog(page).evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
+});
+
 test("about: without a usable changelog there are no tabs", async ({ page }) => {
   await serveChangelog(page, { versions: [{ version: "0.1.0" }] });
   const answered = page.waitForResponse("**/config/changelog.json");
