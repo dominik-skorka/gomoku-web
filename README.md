@@ -112,7 +112,10 @@ version of the package. In the image built from the commit it fails for a seriou
 ## Releases
 
 "About" in the footer of the page shows the author, a link to report a problem,
-and the version and commit of the page and of each server that it uses.
+and the version and commit of the page and of each server that it uses. A second
+tab, "Changelog", shows what changed between the versions of the website, if
+the deployment serves that list
+([format](docs/WEB_ARCHITECTURE.md#components)).
 
 [CHANGELOG.md](CHANGELOG.md) says what changed in each version. CI publishes a
 version as a tag and a [GitHub Release](https://github.com/dominik-skorka/gomoku-web/releases)

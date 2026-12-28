@@ -56,9 +56,10 @@ const COMPONENTS = ["gomoku", "gomoku-rs", PAGE];
 const SHORT = 12;
 const TIME_LIMIT_MS = 10_000;
 
-const RELEASE = /^\d+\.\d+\.\d+(-(beta|rc)\.\d+)?$/;
+export const RELEASE = /^\d+\.\d+\.\d+(-(beta|rc)\.\d+)?$/;
 const DEVELOPMENT = /^\d+\.\d+\.\d+-dev$/;
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The manifest, or null if it is not one that this page can read. */
 export function parseManifest(raw: unknown): Manifest | null {
@@ -76,18 +77,25 @@ export function parseManifest(raw: unknown): Manifest | null {
   return { version, date, components };
 }
 
-export async function readManifest(fetcher: typeof fetch = fetch): Promise<Manifest | null> {
+/** A file that gomoku-deploy serves for "About"; null if there is none that `parse` accepts. */
+export async function readConfigFile<T>(
+  path: string,
+  parse: (raw: unknown) => T | null,
+  fetcher: typeof fetch = fetch,
+): Promise<T | null> {
   try {
-    const response = await fetcher("/config/release.json", {
+    const response = await fetcher(path, {
       cache: "no-cache",
       signal: AbortSignal.timeout(TIME_LIMIT_MS),
     });
     // Caddy and the dev server answer with the page if there is no such file.
-    return response.ok ? parseManifest(await response.json()) : null;
+    return response.ok ? parse(await response.json()) : null;
   } catch {
     return null;
   }
 }
+
+export const readManifest = (fetcher?: typeof fetch) => readConfigFile("/config/release.json", parseManifest, fetcher);
 
 /** Without usable data: a server that refuses to say it (404, 429) still runs. */
 const silent = ({ status }: Response): Running => (status < 500 ? "unnamed" : "unreachable");
@@ -145,7 +153,7 @@ export function aboutRow(label: string, running: Running, manifest: Manifest | n
 }
 
 /** The release of the website, null between releases. */
-export function releaseUrl({ version }: Manifest): string | null {
+export function releaseUrl({ version }: Pick<Manifest, "version">): string | null {
   return RELEASE.test(version) ? `${GITHUB}/gomoku-deploy/releases/tag/v${version}` : null;
 }
 
