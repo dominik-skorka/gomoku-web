@@ -206,6 +206,8 @@ function SidePicker({
 /** Native <dialog>: focus trap, Esc and backdrop for free, works on every mobile browser. */
 export function NewGameDialog({ open, playOn = false, filePlayers, initial, onStart, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [settings, setSettings] = useState(initial);
   const blackFile = useFileCheck(open && playOn, filePlayers?.black);
   const whiteFile = useFileCheck(open && playOn, filePlayers?.white);
@@ -218,6 +220,9 @@ export function NewGameDialog({ open, playOn = false, filePlayers, initial, onSt
     if (open && !d.open) {
       setSettings(initial);
       d.showModal();
+      // The browser would choose the first radio button, and Safari would draw
+      // its focus ring as a second frame around the chosen "Human".
+      titleRef.current?.focus();
     } else if (!open && d.open) d.close();
   }, [open, initial]);
 
@@ -227,10 +232,19 @@ export function NewGameDialog({ open, playOn = false, filePlayers, initial, onSt
       // The event comes in a later task: by then the dialog may be open again.
       onClose={(e) => !e.currentTarget.open && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
-      onKeyDown={(e) => e.key === "Escape" && onClose()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+        // Enter starts right after opening, as it does from the fields of the form.
+        if (e.key === "Enter" && e.target === titleRef.current) {
+          // The dialog closes and the focus returns to "New game": this key must not press it.
+          e.preventDefault();
+          formRef.current?.requestSubmit();
+        }
+      }}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[min(100vw-2rem,30rem)] rounded-3xl border border-line bg-surface-strong p-0 text-fg shadow-2xl"
     >
       <form
+        ref={formRef}
         method="dialog"
         className="flex flex-col gap-4 p-5 sm:p-6"
         onSubmit={(e) => {
@@ -238,7 +252,9 @@ export function NewGameDialog({ open, playOn = false, filePlayers, initial, onSt
           if (black && white) onStart({ ...settings, black, white });
         }}
       >
-        <h2 className="text-xl font-bold tracking-tight">{playOn ? t.playOn : t.newGame}</h2>
+        <h2 ref={titleRef} tabIndex={-1} className="outline-none text-xl font-bold tracking-tight">
+          {playOn ? t.playOn : t.newGame}
+        </h2>
 
         <div className="flex flex-col gap-3">
           <span className="text-sm font-semibold text-muted">{t.players}</span>
@@ -282,7 +298,7 @@ export function NewGameDialog({ open, playOn = false, filePlayers, initial, onSt
           <Button variant="ghost" onClick={onClose}>
             {t.cancel}
           </Button>
-          <Button variant="primary" type="submit" autoFocus disabled={!black || !white}>
+          <Button variant="primary" type="submit" disabled={!black || !white}>
             {t.start}
           </Button>
         </div>
