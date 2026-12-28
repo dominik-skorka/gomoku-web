@@ -57,6 +57,7 @@ const moveItems = (page: Page) =>
 /** The game status line for screen readers (the player bars show it visually). */
 const status = (page: Page) => page.getByTestId("game-status");
 const bar = (page: Page, colour: "black" | "white") => page.getByTestId(`player-${colour}`);
+const playerName = (page: Page, colour: "black" | "white") => bar(page, colour).getByTestId("player-name");
 
 test("human vs engine: five in a row wins and turns blue", async ({ page }) => {
   await stubEngine(page, [
@@ -862,30 +863,8 @@ test("several servers: the same engine from each plays in one game", async ({ pa
     await levelList(page, colour).selectOption(level);
   }
   await newGame.getByRole("button", { name: "Start" }).click();
-  await expect(bar(page, "black")).toContainText("Computer · Medium · alphabeta (Python)");
-  await expect(bar(page, "white")).toContainText("Computer · Hard · alphabeta (Rust)");
-  // The page does not grow wider than the screen, and even on a small phone
-  // the server stays readable; the name and the engine before it may be cut.
-  const viewport = page.viewportSize();
-  for (const width of [viewport?.width ?? 0, 320]) {
-    await page.setViewportSize({ width, height: viewport?.height ?? 800 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    for (const [colour, server] of [
-      ["black", "(Python)"],
-      ["white", "(Rust)"],
-    ] as const) {
-      const label = bar(page, colour).getByText(server);
-      // Less than a pixel too narrow already cuts the text, and scrollWidth is rounded.
-      const missing = await label.evaluate((e) => {
-        const text = document.createRange();
-        text.selectNodeContents(e);
-        return text.getBoundingClientRect().width - e.getBoundingClientRect().width;
-      });
-      expect(missing).toBeLessThan(0.01);
-    }
-  }
-  await page.setViewportSize(viewport ?? { width: 1280, height: 720 });
-
+  await expect(playerName(page, "black")).toHaveText("Computer · Medium");
+  await expect(playerName(page, "white")).toHaveText("Computer · Hard");
   await expect.poll(() => rust.length).toBeGreaterThan(2);
   await page.getByRole("button", { name: "Pause" }).filter({ visible: true }).click();
   for (const r of python) expect(r).toMatchObject({ side_to_move: 1, brain_overrides: { depth: 2 } });
@@ -909,7 +888,7 @@ test("several servers: one that is down does not block the other", async ({ page
   await startGame(page, "Computer", "Human"); // reloads the page; Medium plays on Python
   await expect.poll(() => python.length).toBe(1);
   expect(rust).toHaveLength(0);
-  // Naming the engine and its server keeps the bar on one line, as high as a human's.
+  // An engine's bar is as high as a human's.
   const height = async (colour: "black" | "white") => (await bar(page, colour).boundingBox())?.height;
   await expect(status(page)).toHaveText(/Your move/);
   expect(await height("black")).toBe(await height("white"));
@@ -953,7 +932,7 @@ test("several servers: a level whose server is down stays on it and says so", as
   await page.reload();
   await startDefault(page);
   await expect(bar(page, "black").getByRole("button", { name: "Retry" })).toBeVisible();
-  await expect(bar(page, "black")).toContainText("alphabeta (Rust)");
+  await expect(playerName(page, "black")).toHaveText("Computer · Medium");
   expect(python).toHaveLength(0);
 
   // Once the server answers, Retry brings the level's values too, not only the engines.
@@ -989,7 +968,55 @@ test("a single named server: looks as before, but a change is saved with its ser
   expect(await saved()).toEqual({ hard: { api: "python", brain: "negamax", overrides: { depth: 5 } } });
   await dialog.getByRole("button", { name: "Close" }).click();
   await startGame(page, "Human", "Computer");
-  await expect(bar(page, "white")).not.toContainText("Python");
+  await expect(playerName(page, "white")).toHaveText("Computer · Hard");
+});
+
+test("player bar: on a narrow screen the level stays and the kind of player gives way", async ({ page }) => {
+  const fits = "Twenty-four characters!!"; // as long as a name may be
+  const tooLong = "WWWWWWWWWWWWWWWWWWWWWWWW";
+  await stubEngine(page, [[0, 0]]);
+  await page.addInitScript(
+    (labels) =>
+      localStorage.setItem(
+        "gomoku.ownLevels",
+        JSON.stringify(labels.map((label, i) => ({ id: `own-${i}`, label, brain: "alphabeta", overrides: {} }))),
+      ),
+    [fits, tooLong],
+  );
+  /** Whether each part of White's name is on its one visible line, and whether the level is cut. */
+  const shown = () =>
+    playerName(page, "white").evaluate((line) => {
+      const { top, bottom } = line.getBoundingClientRect();
+      const [kind, level] = [...line.children].map((e) => {
+        const box = e.getBoundingClientRect();
+        return box.top < bottom - 1 && box.bottom > top + 1;
+      });
+      const last = line.lastElementChild as HTMLElement;
+      return { kind, level, cut: last.scrollWidth > last.clientWidth };
+    });
+
+  for (const [level, name, width, expected] of [
+    ["medium", "Medium", 320, { kind: true, level: true, cut: false }], // the widest shipped name
+    ["master", "Master", 320, { kind: true, level: true, cut: false }],
+    ["own-0", fits, 1280, { kind: true, level: true, cut: false }],
+    ["own-0", fits, 390, { kind: false, level: true, cut: false }],
+    ["own-1", tooLong, 320, { kind: false, level: true, cut: true }],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await page.getByRole("button", { name: "New game" }).filter({ visible: true }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("group", { name: /Black/ }).getByText("Human", { exact: true }).click();
+    await dialog.getByRole("group", { name: /White/ }).getByText("Computer", { exact: true }).click();
+    await levelList(page, "White").selectOption(level);
+    await dialog.getByRole("button", { name: "Start" }).click();
+    // The text is whole either way, so a screen reader reads both parts.
+    await expect(playerName(page, "white")).toHaveText(`Computer · ${name}`);
+    expect(await shown(), `${name} at ${width} px`).toEqual(expected);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const height = async (colour: "black" | "white") => (await bar(page, colour).boundingBox())?.height;
+    expect(await height("white")).toBe(await height("black"));
+  }
 });
 
 // --- Idle disk defragmenter (#120) ---------------------------------------
@@ -1349,7 +1376,7 @@ test("own levels: add, name, play, delete during the game", async ({ page }) => 
   await list.selectOption("Rust sprint · alphabeta (Rust)");
   await newGame.getByRole("group", { name: /White/ }).getByText("Human", { exact: true }).click();
   await newGame.getByRole("button", { name: "Start" }).click();
-  await expect(bar(page, "black")).toContainText("Computer · Rust sprint · alphabeta (Rust)");
+  await expect(playerName(page, "black")).toHaveText("Computer · Rust sprint");
   await expect.poll(() => rust.length).toBe(1);
   expect(rust[0]).toMatchObject({ brain: "alphabeta", brain_overrides: { depth: 3 } });
   expect(python).toHaveLength(0);
@@ -1358,7 +1385,7 @@ test("own levels: add, name, play, delete during the game", async ({ page }) => 
   await openLevel(page, /Rust sprint/);
   await name.fill("Marathon");
   await name.press("Enter");
-  await expect(bar(page, "black")).toContainText("Computer · Marathon · alphabeta (Rust)");
+  await expect(playerName(page, "black")).toHaveText("Computer · Marathon");
   await dialog.getByRole("button", { name: "Close" }).click();
   await page.reload();
   await page.getByRole("button", { name: "New game" }).filter({ visible: true }).first().click();
@@ -1379,7 +1406,7 @@ test("own levels: add, name, play, delete during the game", async ({ page }) => 
   await expect(dialog.getByRole("tab")).toHaveText(["Medium", "Hard"]);
   await expect(dialog.getByRole("tab", { name: "Medium" })).toHaveAttribute("aria-selected", "true");
   await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(bar(page, "black")).toContainText("Computer · Medium · alphabeta (Python)");
+  await expect(playerName(page, "black")).toHaveText("Computer · Medium");
   await tap(page, 7, 7);
   await expect.poll(() => python.length).toBe(1);
   expect(python[0]).toMatchObject({ brain_overrides: { depth: 2 } });
@@ -1567,7 +1594,7 @@ test("save and load: a finished game comes back step by step, without asking an 
   expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(["Loaded game"]);
   await expect(bar(page, "black")).not.toContainText("Wins");
   await expect(bar(page, "black")).toContainText("Human");
-  await expect(bar(page, "white")).toContainText("Computer · Hard · alphabeta (Python)");
+  await expect(playerName(page, "white")).toHaveText("Computer · Hard");
 
   await button(page, "Next move").click();
   await expect(page.getByTestId("stone")).toHaveCount(2);
@@ -1781,7 +1808,7 @@ test("play on: the engine of the file goes on with its settings, those added sin
 
   await expect(moveItems(page)).toHaveCount(4);
   expect(requests).toMatchObject([{ side_to_move: 2, brain: "threat", brain_overrides: settings }]);
-  await expect(bar(page, "white")).toContainText("Computer · My Master · threat (Python)");
+  await expect(playerName(page, "white")).toHaveText("Computer · My Master");
   const { players } = JSON.parse((await saveGame(page)).text);
   // This stub's moves do not name the build: the settings asked for.
   expect(players[1].settings).toEqual({ ...settings, level: "My Master", level_id: "own-gone", server: "Python" });
@@ -1886,7 +1913,7 @@ test("load: not during a game, and it says so", async ({ page }) => {
   await page.getByRole("dialog", { name: "Resign the game?" }).getByRole("button", { name: "Resign" }).click();
   await expect(loadNote(page, "once the current one is over")).toHaveCount(0);
   await loadGame(page, await fixture("cli-python"));
-  await expect(bar(page, "black")).toContainText("Computer · negamax,depth=2");
+  await expect(playerName(page, "black")).toHaveText("Computer · negamax,depth=2");
 });
 
 test("load: a bad file is explained and the game on screen stays", async ({ page }) => {

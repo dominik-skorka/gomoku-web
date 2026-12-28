@@ -1,10 +1,9 @@
 import { clsx } from "clsx";
 import { useEffect, useState } from "react";
-import { engineOf, levelText, serverOf, useLevels } from "../game/levels";
+import { engineOf, levelText, useLevels } from "../game/levels";
 import { BLACK, type Player } from "../game/rules";
 import { clockMs, formatClock, type GameState, sideSettings, sideToMove, soleHuman, turnKind } from "../game/state";
 import type { EngineStatus } from "../game/useGame";
-import { apiServers } from "../lib/config";
 import { t } from "../lib/i18n";
 import { errorText } from "../lib/status";
 import { Button } from "./ui";
@@ -121,11 +120,7 @@ export function PlayerBar({
   useLevels();
   const level = engineOf(side);
   const levelName = recorded ? (recorded.level ?? recorded.provider) : levelText(level).label;
-  const name = isEngine ? `${t.engineKind} · ${levelName}` : you === player && !recorded ? t.youName : t.human;
-
-  // The same engine can play on several servers: say which one this is.
-  const brain = recorded ? recorded.provider : level.brain;
-  const server = recorded ? recorded.server : apiServers().length > 1 ? serverOf(level).label : undefined;
+  const name = you === player && !recorded ? t.youName : t.human;
 
   const { outcome } = state;
   let badge: React.ReactNode = null;
@@ -161,22 +156,27 @@ export function PlayerBar({
       data-testid={`player-${player === BLACK ? "black" : "white"}`}
       data-active={toMove || undefined}
       className={clsx(
-        "flex w-full items-center gap-3 rounded-2xl border px-2.5 py-2 transition-colors",
+        "flex w-full items-center gap-2 rounded-2xl border px-2.5 py-2 transition-colors sm:gap-3",
         toMove ? "border-accent/60 bg-surface-strong shadow-sm" : "border-transparent bg-surface/60",
       )}
     >
       <Avatar player={player} engine={isEngine} />
       <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5">
-        {/* On a narrow screen the name gives way first, then the engine, and the server last. */}
-        <span className="flex text-sm font-semibold">
-          <span className="min-w-0 shrink-30 truncate">{name}</span>
-          {isEngine && server !== undefined && (
-            <>
-              <span className="min-w-0 truncate whitespace-pre">{` · ${brain}`}</span>
-              <span className="max-w-full shrink-0 truncate whitespace-pre">{` (${server})`}</span>
-            </>
-          )}
-        </span>
+        {isEngine ? (
+          // One line high.  If both do not fit, the level wraps to the line on
+          // top and the kind, below it, is cut off: the avatar shows it too.
+          <span
+            data-testid="player-name"
+            className="flex h-5 flex-wrap-reverse content-end overflow-hidden text-sm font-semibold"
+          >
+            <span className="whitespace-pre">{`${t.engineKind} · `}</span>
+            <span className="max-w-full truncate">{levelName}</span>
+          </span>
+        ) : (
+          <span data-testid="player-name" className="truncate text-sm font-semibold">
+            {name}
+          </span>
+        )}
         {/* A 16 px line keeps name + badge within the bar's min height, so the
             bar (and the board below White's bar) does not move when a badge appears (#128). */}
         {badge && <div className="text-xs leading-4 text-muted">{badge}</div>}

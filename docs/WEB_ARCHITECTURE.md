@@ -194,7 +194,9 @@ player's name, what they are doing (thinking, paused, an API error with
 Retry, the result) and a clock.  The clock counts the time a player has
 spent in the game, chess-style: a human's from the start of each turn,
 an engine's only while its request is in flight, so pauses and errors do
-not count.  Undo takes the time of the undone moves back.
+not count.  Undo takes the time of the undone moves back.  An engine is
+named by its kind and level, "Computer · Master"; if both do not fit in the
+line, only the level is shown, because the avatar shows the kind too.
 
 **Saving and loading** (`src/game/recording.ts`) use the recording
 format of the CLIs
@@ -362,8 +364,10 @@ on the first:
 The level editor groups the algorithms by server and reads schemas and
 values from the level's own server.  Every move goes to the server of the
 level that plays; the game state is in the browser (ADR-1), so the servers
-need not know about each other.  With several servers the player bars name
-the engine and its server.  With one server nothing looks different.
+need not know about each other.  The player bars do not name the engine and
+its server: there is no room on a phone
+([gomoku-web#46](https://github.com/dominik-skorka/gomoku-web/issues/46)).
+With one server nothing looks different.
 
 **Alternatives.**
 
