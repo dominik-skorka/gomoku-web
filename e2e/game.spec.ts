@@ -344,6 +344,26 @@ test("player bars: White above the board, Black below, clocks run on their own t
   expect(requests).toHaveLength(0);
 });
 
+test("resign: opening focuses the title, so Enter does not end the game", async ({ page }) => {
+  await startGame(page, "Human", "Human");
+  await tap(page, 7, 7);
+  const opener = page.getByRole("button", { name: "Resign" }).filter({ visible: true });
+  const dialog = page.getByRole("dialog", { name: "Resign the game?" });
+  await opener.press("Enter");
+  await expect(dialog.getByRole("heading", { name: "Resign the game?" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Resign" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Keep playing" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  // The game goes on: White can move.
+  await tap(page, 7, 8);
+  await expect(moveItems(page)).toHaveCount(2);
+});
+
 test("new game: opening focuses the title, not a player; Enter starts, Tab goes to the players", async ({ page }) => {
   await page.goto("/");
   const opener = page.getByRole("button", { name: "New game" }).filter({ visible: true }).first();

@@ -3,7 +3,7 @@ import { t } from "../lib/i18n";
 import { WhiteFlagIcon } from "./icons";
 import { Button } from "./ui";
 
-/** "Resign the game?" — Resign (red) / Keep playing.  Keep playing has the focus. */
+/** "Resign the game?" — Resign (red) / Keep playing. */
 export function ResignDialog({
   open,
   onResign,
@@ -14,11 +14,16 @@ export function ResignDialog({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
-    else if (!open && d.open) d.close();
+    if (open && !d.open) {
+      d.showModal();
+      // The browser would choose "Resign": Enter would end the game, and
+      // Safari would draw its focus ring there after a tap.
+      titleRef.current?.focus();
+    } else if (!open && d.open) d.close();
   }, [open]);
 
   return (
@@ -36,7 +41,7 @@ export function ResignDialog({
           <span className="grid size-10 place-items-center rounded-full bg-black/5 dark:bg-white/10">
             <WhiteFlagIcon className="size-5" />
           </span>
-          <h2 id="resign-title" className="text-lg font-bold tracking-tight">
+          <h2 ref={titleRef} tabIndex={-1} id="resign-title" className="outline-none text-lg font-bold tracking-tight">
             {t.resignTitle}
           </h2>
         </div>
@@ -44,9 +49,7 @@ export function ResignDialog({
           <Button variant="danger" onClick={onResign}>
             {t.resignConfirm}
           </Button>
-          <Button onClick={onClose} autoFocus>
-            {t.keepPlaying}
-          </Button>
+          <Button onClick={onClose}>{t.keepPlaying}</Button>
         </div>
       </div>
     </dialog>
