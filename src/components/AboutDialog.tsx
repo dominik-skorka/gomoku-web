@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { clsx } from "clsx";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import {
   AUTHOR,
   aboutRow,
@@ -14,6 +14,7 @@ import {
   reportUrl,
   versionText,
 } from "../lib/about";
+import { readChangelog, type VersionChanges } from "../lib/changelog";
 import { apiServers } from "../lib/config";
 import { t } from "../lib/i18n";
 import { Button, buttonClass, linkClass, NewTabIcon } from "./ui";
@@ -56,9 +57,87 @@ function Component({ row }: { row: Row }) {
   );
 }
 
+const TABS = ["overview", "changelog"] as const;
+type Tab = (typeof TABS)[number];
+
+function Tabs({ selected, onSelect }: { selected: Tab; onSelect: (tab: Tab) => void }) {
+  const refs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    // Of two tabs, both arrows lead to the other one.
+    const other = selected === "overview" ? "changelog" : "overview";
+    onSelect(other);
+    refs.current[other]?.focus();
+  };
+  return (
+    <div role="tablist" aria-label={t.aboutTitle} onKeyDown={onKeyDown} className="mt-3 -mb-px flex gap-5">
+      {TABS.map((tab) => (
+        <button
+          key={tab}
+          ref={(e) => {
+            refs.current[tab] = e;
+          }}
+          type="button"
+          role="tab"
+          id={`about-tab-${tab}`}
+          // The panel of the other tab is not there.
+          aria-controls={tab === selected ? `about-${tab}` : undefined}
+          aria-selected={tab === selected}
+          tabIndex={tab === selected ? 0 : -1}
+          onClick={() => onSelect(tab)}
+          className={clsx(
+            "rounded-t border-b-2 pt-1 pb-2 font-semibold transition",
+            "outline-none focus-visible:ring-2 focus-visible:ring-accent",
+            tab === selected ? "border-accent" : "border-transparent text-muted hover:text-fg",
+          )}
+        >
+          {tab === "overview" ? t.aboutOverview : t.aboutChangelog}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What changed in each version of the website; `running` is the one that is deployed. */
+function Changelog({ versions, running }: { versions: readonly VersionChanges[]; running: string | undefined }) {
+  return (
+    <ol className="divide-y divide-line">
+      {versions.map(({ version, date, changes }) => (
+        <li key={version} className="py-4 wrap-anywhere first:pt-0 last:pb-0">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <h3 className="font-semibold tabular-nums">
+              <a
+                href={releaseUrl({ version }) ?? undefined}
+                target="_blank"
+                rel="noreferrer"
+                className={`${linkClass} inline-flex items-center gap-1`}
+              >
+                {version} <NewTabIcon />
+              </a>
+            </h3>
+            <span className="text-xs text-muted tabular-nums">{date}</span>
+            {version === running && (
+              <span className="ml-auto rounded-full bg-accent/10 px-2 py-0.5 text-xs font-semibold ring-1 ring-accent">
+                {t.aboutThisVersion}
+              </span>
+            )}
+          </div>
+          <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 marker:text-muted">
+            {changes.map((change) => (
+              <li key={change}>{change}</li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /**
  * Who made the website, where to report a problem, and the versions of the
- * website and of what it is made of.  Each server is asked
+ * website and of what it is made of; in a second tab, if the deployment has
+ * them, the changes between the versions of the website.  Each server is asked
  * whenever the dialog opens, so it shows what is running now, not what the
  * manifest says should be.
  */
@@ -74,12 +153,14 @@ export function AboutDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const overviewRef = useRef<HTMLDivElement>(null);
   const reportRef = useRef<HTMLAnchorElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [copied, setCopied] = useState<"yes" | "refused" | null>(null);
+  const [chosen, setChosen] = useState<Tab>("overview");
   const servers = apiServers();
 
-  // Neither question fails: "no answer" is an answer to show.
+  // No question fails: "no answer" is an answer to show.
   const asked = { enabled: open, gcTime: 0, networkMode: "always", refetchOnWindowFocus: false } as const;
   const manifestQuery = useQuery({ queryKey: ["about", "manifest"], queryFn: () => readManifest(), ...asked });
   const engines = useQueries({
@@ -89,7 +170,10 @@ export function AboutDialog({
       ...asked,
     })),
   });
+  const changelogQuery = useQuery({ queryKey: ["about", "changelog"], queryFn: () => readChangelog(), ...asked });
   const manifest = manifestQuery.data ?? null;
+  const changelog = changelogQuery.data ?? null;
+  const tab = changelog ? chosen : "overview";
   const rowsWhile = (waiting: boolean) => [
     aboutRow(
       t.aboutPage,
@@ -118,10 +202,16 @@ export function AboutDialog({
     if (open && !d.open) {
       setCopied(null);
       d.showModal();
+      // It keeps where it was scrolled to when the dialog was closed.
+      if (overviewRef.current) overviewRef.current.scrollTop = 0;
       // The browser would choose the first link; "Close" would scroll a low
       // window to the end.
       (report ? reportRef : titleRef).current?.focus();
-    } else if (!open && d.open) d.close();
+    } else if (!open) {
+      if (d.open) d.close();
+      // Now, so that the next opening finds the button of a report.
+      setChosen("overview");
+    }
   }, [open, report]);
 
   // Without HTTPS a browser has no clipboard: the text is there to be copied by hand.
@@ -146,20 +236,33 @@ export function AboutDialog({
       onClick={(e) => e.target === ref.current && onClose()}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
       aria-labelledby="about-title"
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(100vw-2rem,28rem)] rounded-3xl border border-line bg-surface-strong p-0 text-fg shadow-2xl"
+      // With tabs the height is fixed, so that the window does not jump between
+      // them.  In a low window all of it scrolls: title and buttons would leave
+      // no room for the content.
+      className={clsx(
+        "m-auto w-[min(100vw-2rem,28rem)] flex-col overflow-hidden rounded-3xl border border-line bg-surface-strong p-0 text-sm text-fg shadow-2xl open:flex low:overflow-y-auto",
+        changelog ? "h-[min(calc(100dvh-2rem),42rem)]" : "max-h-[calc(100dvh-2rem)]",
+      )}
     >
-      <div className="flex flex-col gap-4 p-5 text-sm sm:p-6">
-        <div>
-          <h2 ref={titleRef} tabIndex={-1} id="about-title" className="outline-none text-xl font-bold tracking-tight">
-            {t.aboutTitle}
-          </h2>
-          {manifest && (
-            <p data-testid="about-site" className="mt-1 text-muted">
-              Gomoku <Link href={releaseUrl(manifest)}>{manifest.version}</Link>
-              {manifest.date && ` · ${manifest.date}`}
-            </p>
-          )}
-        </div>
+      <div className={clsx("shrink-0 px-5 pt-5 sm:px-6 sm:pt-6", changelog && "border-b border-line")}>
+        <h2 ref={titleRef} tabIndex={-1} id="about-title" className="outline-none text-xl font-bold tracking-tight">
+          {t.aboutTitle}
+        </h2>
+        {manifest && (
+          <p data-testid="about-site" className="mt-1 text-muted">
+            Gomoku <Link href={releaseUrl(manifest)}>{manifest.version}</Link>
+            {manifest.date && ` · ${manifest.date}`}
+          </p>
+        )}
+        {changelog && <Tabs selected={tab} onSelect={setChosen} />}
+      </div>
+      <div
+        ref={overviewRef}
+        id="about-overview"
+        {...(changelog && { role: "tabpanel", "aria-labelledby": "about-tab-overview" })}
+        hidden={tab !== "overview"}
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 low:flex-none low:overflow-visible"
+      >
         <section>
           <h3 className="font-semibold">{t.author}</h3>
           <p className="mt-1">
@@ -211,18 +314,30 @@ export function AboutDialog({
             className="w-full resize-none rounded-xl border border-line bg-surface p-2 font-mono text-xs"
           />
         )}
-        <div className="flex items-center justify-end gap-2">
-          <p role="status" className="mr-auto text-xs text-muted">
-            {copied === "yes" && t.aboutCopied}
-            {copied === "refused" && t.aboutCopyByHand}
-          </p>
+      </div>
+      {changelog && tab === "changelog" && (
+        <div
+          id="about-changelog"
+          role="tabpanel"
+          aria-labelledby="about-tab-changelog"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 low:flex-none low:overflow-visible"
+        >
+          <Changelog versions={changelog} running={manifest?.version} />
+        </div>
+      )}
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line px-5 py-4 sm:px-6">
+        <p role="status" className="mr-auto text-xs text-muted">
+          {tab === "overview" && copied === "yes" && t.aboutCopied}
+          {tab === "overview" && copied === "refused" && t.aboutCopyByHand}
+        </p>
+        {tab === "overview" && (
           <Button onClick={copy} disabled={!complete}>
             {t.aboutCopy}
           </Button>
-          <Button variant="primary" onClick={onClose}>
-            {t.close}
-          </Button>
-        </div>
+        )}
+        <Button variant="primary" onClick={onClose}>
+          {t.close}
+        </Button>
       </div>
     </dialog>
   );

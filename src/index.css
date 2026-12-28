@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 
+/* Too low for a dialog whose title and buttons stay in place. */
+@custom-variant low (@media (height < 30rem));
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* Design tokens.  Light by default, dark via the OS or an explicit choice. */

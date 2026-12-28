@@ -278,3 +278,141 @@ for (const [locale, names] of [
     });
   });
 }
+
+const changelog = {
+  versions: [
+    {
+      version: "0.1.0-beta.1",
+      date: "2027-01-10",
+      changes: { en: ["Faster moves.", "New <b>levels</b>."], pl: ["Szybsze ruchy.", "Nowe <b>poziomy</b>."] },
+    },
+    ...Array.from({ length: 12 }, (_, i) => ({
+      version: `0.0.${12 - i}`,
+      date: "2027-01-02",
+      changes: { en: [`${"A long change. ".repeat(8)}${"x".repeat(60)}`], pl: ["Dłuższa zmiana. ".repeat(8)] },
+    })),
+  ],
+};
+const serveChangelog = (page: Page, file: object = changelog) =>
+  page.route("**/config/changelog.json", (route) => route.fulfill({ json: file }));
+const tab = (page: Page, name: string) => dialog(page).getByRole("tab", { name });
+
+test("about: the changelog lists the versions and marks the running one", async ({ page }) => {
+  await serveChangelog(page);
+  await setUp(page);
+  await opener(page).click();
+  await expect(row(page, "Python server")).toContainText("part of this version");
+  const height = (await dialog(page).boundingBox())?.height;
+  await tab(page, "Changelog").click();
+  const panel = dialog(page).getByRole("tabpanel", { name: "Changelog" });
+  const versions = panel.locator("ol > li");
+  await expect(versions).toHaveCount(13);
+  await expect(versions.first()).toContainText("2027-01-10this version");
+  // Plain text: the file makes no elements.
+  await expect(versions.first().getByRole("listitem")).toHaveText(["Faster moves.", "New <b>levels</b>."]);
+  await expect(panel.getByText("this version")).toHaveCount(1);
+  await expect(versions.nth(1).getByRole("link", { name: "0.0.12 (new tab)" })).toHaveAttribute(
+    "href",
+    "https://github.com/dominik-skorka/gomoku-deploy/releases/tag/v0.0.12",
+  );
+  await expect(row(page, "Python server")).toBeHidden();
+  await expect(dialog(page).getByRole("button", { name: "Copy" })).toHaveCount(0);
+
+  // The list scrolls between the tabs and "Close", and the window keeps its size.
+  expect((await dialog(page).boundingBox())?.height).toBe(height);
+  await versions.last().scrollIntoViewIfNeeded();
+  await expect(tab(page, "Changelog")).toBeInViewport();
+  await expect(dialog(page).getByRole("button", { name: "Close" })).toBeInViewport();
+  expect(await panel.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+});
+
+test("about: the tabs by keyboard; every opening starts on the first one", async ({ page }) => {
+  await serveChangelog(page);
+  await setUp(page);
+  await opener(page).click();
+  await expect(tab(page, "Overview")).toHaveAttribute("aria-selected", "true");
+  await expect(title(page)).toBeFocused();
+  await tab(page, "Overview").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tab(page, "Changelog")).toBeFocused();
+  await expect(dialog(page).getByRole("tabpanel", { name: "Changelog" })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(tab(page, "Overview")).toBeFocused();
+  await expect(row(page, "Python server")).toBeVisible();
+
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeHidden();
+  await footer(page).getByRole("button", { name: "Report a problem" }).click();
+  await expect(tab(page, "Overview")).toHaveAttribute("aria-selected", "true");
+  await expect(reportLink(page)).toBeFocused();
+});
+
+test("about: it opens at its top again after scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 560 });
+  await serveChangelog(page);
+  await setUp(page);
+  await opener(page).click();
+  await expect(row(page, "Python server")).toContainText("part of this version");
+  const panel = dialog(page).getByRole("tabpanel");
+  const scrolled = () => panel.evaluate((e) => e.scrollTop);
+  const scrollDown = () => panel.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  await scrollDown();
+  expect(await scrolled()).toBeGreaterThan(0);
+  await tab(page, "Changelog").click();
+  expect(await scrolled()).toBe(0);
+  await scrollDown();
+  expect(await scrolled()).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeHidden();
+  await opener(page).click();
+  expect(await scrolled()).toBe(0);
+  await tab(page, "Changelog").click();
+  expect(await scrolled()).toBe(0);
+});
+
+test("about: in a low window title and buttons scroll with the content", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await serveChangelog(page);
+  await setUp(page);
+  await opener(page).click();
+  await tab(page, "Changelog").click();
+  await expect(title(page)).toBeInViewport();
+  await dialog(page).getByText("Faster moves.").scrollIntoViewIfNeeded();
+  await dialog(page).evaluate((d) => d.scrollTo(0, d.scrollHeight));
+  await expect(title(page)).not.toBeInViewport();
+  await expect(dialog(page).getByRole("button", { name: "Close" })).toBeInViewport();
+  expect(await dialog(page).evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
+});
+
+test("about: without a usable changelog there are no tabs", async ({ page }) => {
+  await serveChangelog(page, { versions: [{ version: "0.1.0" }] });
+  const answered = page.waitForResponse("**/config/changelog.json");
+  await setUp(page);
+  await opener(page).click();
+  await answered;
+  await expect(row(page, "Python server")).toContainText("part of this version");
+  await expect(dialog(page).getByRole("tab")).toHaveCount(0);
+  await expect(dialog(page).getByRole("tabpanel")).toHaveCount(0);
+});
+
+for (const [locale, change, mark] of [
+  ["en-US", "Faster moves.", "this version"],
+  ["pl-PL", "Szybsze ruchy.", "ta wersja"],
+] as const) {
+  test.describe(locale, () => {
+    test.use({ locale });
+    test("about: the changelog fits a narrow phone, in the language of the page", async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 740 });
+      await serveChangelog(page);
+      await setUp(page);
+      await footer(page).getByRole("button").first().click();
+      const box = page.getByRole("dialog");
+      await box.getByRole("tab", { name: "Changelog" }).click();
+      const panel = box.getByRole("tabpanel");
+      await expect(panel).toContainText(change);
+      await expect(panel).toContainText(mark);
+      for (const part of [box, panel]) expect(await part.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+    });
+  });
+}

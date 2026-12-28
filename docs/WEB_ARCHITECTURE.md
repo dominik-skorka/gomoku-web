@@ -91,6 +91,28 @@ different.  A missing manifest is answered with the page itself; that, or a
 file that does not have these fields, counts as no manifest, and "About"
 shows only what runs.
 
+A second tab, "Changelog", shows what changed between the versions of the
+website (`src/lib/changelog.ts`).  Its source is `/config/changelog.json`,
+which gomoku-deploy owns and serves too, so the list ends at the deployed
+version.  The texts are short, for players, and plain text:
+
+```json
+{
+  "versions": [
+    {
+      "version": "0.2.0",
+      "date": "2027-01-10",
+      "changes": { "en": ["What is new."], "pl": ["Co nowego."] }
+    }
+  ]
+}
+```
+
+The newest version comes first; the page keeps the order.  Each number leads
+to its release on GitHub, and the version of the manifest is marked.  English
+stands in for a missing language.  Without the file, or with one that does not
+have these fields, "About" has no tabs.
+
 A problem is reported on GitHub, in the form
 `.github/ISSUE_TEMPLATE/problem.yml` of gomoku-deploy.  The page only links to
 it, with the text that "Copy" gives and the browser's user agent in the
