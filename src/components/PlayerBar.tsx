@@ -156,7 +156,7 @@ export function PlayerBar({
       data-testid={`player-${player === BLACK ? "black" : "white"}`}
       data-active={toMove || undefined}
       className={clsx(
-        "flex w-full items-center gap-3 rounded-2xl border px-2.5 py-2 transition-colors",
+        "flex w-full items-center gap-2 rounded-2xl border px-2.5 py-2 transition-colors sm:gap-3",
         toMove ? "border-accent/60 bg-surface-strong shadow-sm" : "border-transparent bg-surface/60",
       )}
     >
