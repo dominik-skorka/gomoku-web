@@ -996,6 +996,7 @@ test("player bar: on a narrow screen the level stays and the kind of player give
     });
 
   for (const [level, name, width, expected] of [
+    ["medium", "Medium", 320, { kind: true, level: true, cut: false }], // the widest shipped name
     ["master", "Master", 320, { kind: true, level: true, cut: false }],
     ["own-0", fits, 1280, { kind: true, level: true, cut: false }],
     ["own-0", fits, 390, { kind: false, level: true, cut: false }],
