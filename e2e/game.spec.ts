@@ -344,6 +344,26 @@ test("player bars: White above the board, Black below, clocks run on their own t
   expect(requests).toHaveLength(0);
 });
 
+test("new game: opening focuses the title, not a player; Enter starts, Tab goes to the players", async ({ page }) => {
+  await page.goto("/");
+  const opener = page.getByRole("button", { name: "New game" }).filter({ visible: true }).first();
+  const dialog = page.getByRole("dialog");
+  // Safari draws its focus ring here after a tap too: around "Human" it was a second frame.
+  await opener.click();
+  await expect(dialog.getByRole("heading", { name: "New game" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("group", { name: /Black/ }).getByRole("radio", { name: "Human" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  await opener.press("Enter");
+  await expect(dialog.getByRole("heading", { name: "New game" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(status(page)).toHaveText(/Your move/);
+  // The same key does not press the focused New game again.
+  await expect(dialog).toBeHidden();
+});
+
 test("loading or reloading the page does not start a game; New game → Start does", async ({ page }) => {
   const requests = await stubEngine(page, [[7, 7]]);
   // Engine plays Black, so a started game would make it move at once.
@@ -1745,6 +1765,11 @@ test("play on: the engine of the file goes on with its settings, those added sin
   const { players } = JSON.parse((await saveGame(page)).text);
   // This stub's moves do not name the build: the settings asked for.
   expect(players[1].settings).toEqual({ ...settings, level: "My Master", level_id: "own-gone", server: "Python" });
+});
+
+test("play on: opening focuses the title, not a player", async ({ page }) => {
+  await openPlayOn(page, savedGame());
+  await expect(page.getByRole("dialog").getByRole("heading", { level: 2 })).toBeFocused();
 });
 
 test("play on: the same engine as in the file needs no note", async ({ page }) => {
