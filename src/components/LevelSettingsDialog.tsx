@@ -146,6 +146,10 @@ export function setPath(obj: unknown, path: readonly string[], value: unknown): 
 /** Same value, by JSON identity (numbers, booleans, strings). */
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** The level sets a value other than the server's, as far as that one is known. */
+const differs = (override: unknown, server: unknown) =>
+  override !== undefined && server !== undefined && !same(override, server);
+
 function format(v: unknown): string {
   if (typeof v === "boolean") return v ? t.yes : t.no;
   if (v === undefined || v === null || v === "") return "—";
@@ -178,7 +182,7 @@ function ParamInput({
   const id = `param-${field.path.join("-")}`;
   const name = field.path.join(".");
   const effective = override !== undefined ? override : server;
-  const changed = override !== undefined && server !== undefined && !same(override, server);
+  const changed = differs(override, server);
   // Equal to the server's value: no override is needed.
   const commit = (v: unknown | undefined) => onChange(v === undefined || same(v, server) ? undefined : v);
 
@@ -392,11 +396,16 @@ function LevelEditor({
   level,
   isOwn,
   engines,
+  advanced,
+  onAdvanced,
 }: {
   level: Level;
   /** Added by the player: saved as a whole, with nothing to restore. */
   isOwn: boolean;
   engines: readonly ServerEngines[];
+  /** The engine's parameters are unfolded. */
+  advanced: boolean;
+  onAdvanced: (open: boolean) => void;
 }) {
   const own = serverOf(level);
   const ownBrains = engines.find((e) => e.server.id === own.id)?.brains;
@@ -467,20 +476,30 @@ function LevelEditor({
     save(own.id, level.brain, overrides);
   };
 
-  const input = (f: Field) => {
-    const [top = ""] = f.path;
-    const overridden = top in level.overrides;
-    return (
-      <ParamInput
-        key={f.path.join(".")}
-        field={f}
-        override={overridden ? getPath(level.overrides, f.path) : undefined}
-        server={server.data ? getPath({ ...defaults, ...server.data, [top]: baseline(top) }, f.path) : undefined}
-        pending={waiting}
-        onChange={(v) => update(f.path, v)}
-      />
-    );
+  /** The level's override and the server's value of a setting. */
+  const valuesOf = ({ path }: Field) => {
+    const [top = ""] = path;
+    return {
+      override: top in level.overrides ? getPath(level.overrides, path) : undefined,
+      server: server.data ? getPath({ ...defaults, ...server.data, [top]: baseline(top) }, path) : undefined,
+    };
   };
+  const input = (f: Field) => (
+    <ParamInput
+      key={f.path.join(".")}
+      field={f}
+      {...valuesOf(f)}
+      pending={waiting}
+      onChange={(v) => update(f.path, v)}
+    />
+  );
+  // Told beside the folded parameters: a change in there would go unnoticed.
+  const changedCount = groups
+    .flatMap((g) => g.fields)
+    .filter((f) => {
+      const { override, server } = valuesOf(f);
+      return differs(override, server);
+    }).length;
   const top = groups.filter((g) => g.path.length === 0);
   // Nested groups under their top-level setting, e.g. threats › own, threats › defence.
   const sections = new Map<string, Group[]>();
@@ -519,34 +538,56 @@ function LevelEditor({
         </select>
       </div>
       {!ownBrains && <p className="px-1.5 text-xs text-muted">{t.parametersUnavailable}</p>}
-      {ownBrains && server.isError && <p className="px-1.5 text-xs text-muted">{t.serverValuesUnavailable}</p>}
-      <div className="flex flex-col gap-1">{top.flatMap((g) => g.fields.map(input))}</div>
-      {/* Nested settings need the server's values as their baseline. */}
-      {server.data &&
-        [...sections].map(([key, subgroups]) => {
-          const description = subgroups.find((g) => g.path.length === 1)?.description;
-          return (
-            <details key={key} className="rounded-xl border border-line" data-testid={`group-${key}`}>
-              <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-semibold">
-                <span className="font-mono">{key}</span>
-                {description && <InfoTip text={description} label={`${key}: ${t.about}`} />}
-              </summary>
-              <div className="flex flex-col gap-2 px-1.5 pb-2">
-                {subgroups.map((g) => (
-                  <div key={g.path.join(".")} className="flex flex-col gap-1">
-                    {g.path.length > 1 && g.fields.length > 0 && (
-                      <span className="flex items-center gap-1.5 px-1.5 pt-1 font-mono text-xs text-muted">
-                        {g.path.join(" › ")}
-                        {g.description && <InfoTip text={g.description} label={`${g.path.join(".")}: ${t.about}`} />}
-                      </span>
-                    )}
-                    {g.fields.map(input)}
-                  </div>
-                ))}
-              </div>
-            </details>
-          );
-        })}
+      {brain && (
+        <details
+          className="rounded-xl border border-line"
+          data-testid="advanced"
+          open={advanced}
+          onToggle={(e) => onAdvanced(e.currentTarget.open)}
+        >
+          <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">
+            {t.advanced}
+            {changedCount > 0 && (
+              <span className="ml-2 text-xs font-medium text-accent">
+                {t.changedCount}: <span className="tabular-nums">{changedCount}</span>
+              </span>
+            )}
+          </summary>
+          <div className="flex flex-col gap-3 px-1.5 pb-2">
+            <p className="px-1.5 text-xs text-muted">{t.advancedNote}</p>
+            {server.isError && <p className="px-1.5 text-xs text-muted">{t.serverValuesUnavailable}</p>}
+            <div className="flex flex-col gap-1">{top.flatMap((g) => g.fields.map(input))}</div>
+            {/* Nested settings need the server's values as their baseline. */}
+            {server.data &&
+              [...sections].map(([key, subgroups]) => {
+                const description = subgroups.find((g) => g.path.length === 1)?.description;
+                return (
+                  <details key={key} className="rounded-xl border border-line" data-testid={`group-${key}`}>
+                    <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-semibold">
+                      <span className="font-mono">{key}</span>
+                      {description && <InfoTip text={description} label={`${key}: ${t.about}`} />}
+                    </summary>
+                    <div className="flex flex-col gap-2 px-1.5 pb-2">
+                      {subgroups.map((g) => (
+                        <div key={g.path.join(".")} className="flex flex-col gap-1">
+                          {g.path.length > 1 && g.fields.length > 0 && (
+                            <span className="flex items-center gap-1.5 px-1.5 pt-1 font-mono text-xs text-muted">
+                              {g.path.join(" › ")}
+                              {g.description && (
+                                <InfoTip text={g.description} label={`${g.path.join(".")}: ${t.about}`} />
+                              )}
+                            </span>
+                          )}
+                          {g.fields.map(input)}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                );
+              })}
+          </div>
+        </details>
+      )}
       {!isOwn && (
         <div className="px-1.5">
           <Button className="h-8 px-3 text-xs" disabled={!changed} onClick={() => setLevelChange(level.id, null)}>
@@ -569,6 +610,11 @@ export function LevelSettingsDialog({ open, onClose }: { open: boolean; onClose:
   const scrollRef = useRef<HTMLDivElement>(null);
   const levels = useLevels();
   const [selected, setSelected] = useState(config.defaultLevel);
+  // Kept from level to level, to compare them; folded again in a window opened anew.
+  const [advanced, setAdvanced] = useState(false);
+  useEffect(() => {
+    if (!open) setAdvanced(false);
+  }, [open]);
   const servers = apiServers();
   // One query per server, so one that is down does not hide the others' engines.
   const queries = useQueries({
@@ -733,7 +779,14 @@ export function LevelSettingsDialog({ open, onClose }: { open: boolean; onClose:
           return null;
         })}
         {level && engines.some((e) => e.brains) && (
-          <LevelEditor key={level.id} level={level} isOwn={isOwn} engines={engines} />
+          <LevelEditor
+            key={level.id}
+            level={level}
+            isOwn={isOwn}
+            engines={engines}
+            advanced={advanced}
+            onAdvanced={setAdvanced}
+          />
         )}
         {open && level && isOwn && <DeleteLevel key={`delete-${level.id}`} onDelete={() => remove(level.id)} />}
       </div>
