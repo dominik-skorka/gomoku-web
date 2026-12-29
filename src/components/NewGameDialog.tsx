@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { checkEngine, type Fit, type SettingValue } from "../game/fit";
 import { type Level, levelById, levelText, serverOf, useLevels } from "../game/levels";
 import { BLACK, type Player, WHITE } from "../game/rules";
@@ -9,6 +9,9 @@ import { t } from "../lib/i18n";
 import { Button, StoneIcon } from "./ui";
 
 const SIZES = [13, 15, 19] as const;
+
+/** How long after opening a click can still be the second of a double click on what opened the dialog. */
+const DOUBLE_CLICK_MS = 500;
 
 interface Props {
   open: boolean;
@@ -208,6 +211,7 @@ export function NewGameDialog({ open, playOn = false, filePlayers, initial, onSt
   const ref = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const openedAt = useRef(0);
   const [settings, setSettings] = useState(initial);
   const blackFile = useFileCheck(open && playOn, filePlayers?.black);
   const whiteFile = useFileCheck(open && playOn, filePlayers?.white);
@@ -220,17 +224,29 @@ export function NewGameDialog({ open, playOn = false, filePlayers, initial, onSt
     if (open && !d.open) {
       setSettings(initial);
       d.showModal();
+      openedAt.current = performance.now();
       // The browser would choose the first radio button, and Safari would draw
       // its focus ring as a second frame around the chosen "Human".
       titleRef.current?.focus();
     } else if (!open && d.open) d.close();
   }, [open, initial]);
 
+  // A double click on the board: its second click must not close the dialog,
+  // change a player, open a list or take the focus from the title.
+  const ignoreDoubleClick = (e: MouseEvent) => {
+    if (performance.now() - openedAt.current > DOUBLE_CLICK_MS) return;
+    if (e.detail < 2 && e.target !== ref.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
   return (
     <dialog
       ref={ref}
       // The event comes in a later task: by then the dialog may be open again.
       onClose={(e) => !e.currentTarget.open && onClose()}
+      onMouseDownCapture={ignoreDoubleClick}
+      onClickCapture={ignoreDoubleClick}
       onClick={(e) => e.target === ref.current && onClose()}
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
@@ -238,7 +254,8 @@ export function NewGameDialog({ open, playOn = false, filePlayers, initial, onSt
         if (e.key === "Enter" && e.target === titleRef.current) {
           // The dialog closes and the focus returns to "New game": this key must not press it.
           e.preventDefault();
-          formRef.current?.requestSubmit();
+          // Nor may a held key that opened the dialog start the game and then place stones.
+          if (!e.repeat) formRef.current?.requestSubmit();
         }
       }}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[min(100vw-2rem,30rem)] rounded-3xl border border-line bg-surface-strong p-0 text-fg shadow-2xl"

@@ -10,6 +10,8 @@ interface BoardProps {
   winLine: readonly Cell[] | null;
   hint: Cell | null;
   onPlay: (cell: Cell) => void;
+  /** Before the first game: what a click anywhere on the board, or Enter on it, does instead of a move. */
+  onStart?: (() => void) | null;
   /**
    * Coloured stones drawn instead of `grid`, one per cell in row-major order
    * (the idle defragmenter, #120).  `mark` adds the dark ring and dot of an
@@ -49,7 +51,7 @@ function starPoints(size: number): Cell[] {
  * Drawn with plain shapes only: no SVG filters (WebKit failed to repaint a
  * filtered group of stones as stones were added) and no transforms.
  */
-export function Board({ grid, turn, last, winLine, hint, onPlay, paint = null }: BoardProps) {
+export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null, paint = null }: BoardProps) {
   const size = grid.length;
   const span = size - 1 + PAD * 2;
   const svgRef = useRef<SVGSVGElement>(null);
@@ -115,6 +117,9 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, paint = null }:
         row: Math.min(size - 1, Math.max(0, c.row + d[0])),
         col: Math.min(size - 1, Math.max(0, c.col + d[1])),
       }));
+    } else if ((e.key === "Enter" || e.key === " ") && onStart) {
+      e.preventDefault();
+      onStart();
     } else if ((e.key === "Enter" || e.key === " ") && turn && isLegal(grid, cursor)) {
       e.preventDefault();
       onPlay(cursor);
@@ -137,10 +142,12 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, paint = null }:
       onPointerMove={onPointerMove}
       onPointerLeave={() => setHover(null)}
       onPointerUp={onPointerUp}
+      // Not on pointerup: the click that follows a tap would then hit the dialog that has just opened.
+      onClick={onStart ?? undefined}
       onKeyDown={onKeyDown}
       onFocus={(e) => setKeyboard(e.currentTarget.matches(":focus-visible"))}
       onBlur={() => setKeyboard(false)}
-      style={{ cursor: turn ? "pointer" : "default" }}
+      style={{ cursor: turn || onStart ? "pointer" : "default" }}
     >
       <defs>
         <linearGradient id={`${uid}-wood`} x1="0" y1="0" x2="1" y2="1">
