@@ -450,6 +450,56 @@ test("start screen: a click on the board opens New game, wherever it is, and aga
   await expect(dialog).toBeHidden();
 });
 
+test("start screen: a double click on the board opens New game and changes nothing in it", async ({ page }) => {
+  await page.goto("/");
+  const dialog = page.getByRole("dialog");
+  const chosen = () =>
+    dialog.evaluate((d) =>
+      Array.from(d.querySelectorAll("input"), (i) => i.checked)
+        .map(Number)
+        .join(""),
+    );
+  await page.getByRole("button", { name: "New game" }).filter({ visible: true }).first().click();
+  const before = await chosen();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  // The second click lands on the dialog or its backdrop.
+  for (const row of [0, 2, 4, 6, 8, 10, 12, 14]) {
+    for (const col of [0, 7, 11]) {
+      const box = await page.getByRole("application").boundingBox();
+      if (!box) throw new Error("board not visible");
+      const x = box.x + ((1 + col) / 16) * box.width;
+      const y = box.y + ((1 + row) / 16) * box.height;
+      await page.mouse.dblclick(x, y, { delay: 20 });
+      await expect(dialog, `row ${row}, column ${col}`).toBeVisible();
+      expect(await chosen(), `row ${row}, column ${col}`).toBe(before);
+      await expect(dialog.getByRole("heading", { name: "New game" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    }
+  }
+  await expect(status(page)).toHaveText("Press New game to start.");
+
+  // Later a click beside the dialog closes it, as before.
+  await tap(page, 7, 7);
+  await expect(dialog).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.mouse.click(2, 2);
+  await expect(dialog).toBeHidden();
+});
+
+test("start screen: holding Enter on the board only opens New game", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("application").focus();
+  // Without an up in between, each further down is a repeat.
+  for (let i = 0; i < 4; i++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(status(page)).toHaveText("Press New game to start.");
+  await page.keyboard.press("Enter");
+  await expect(status(page)).toHaveText(/Your move/);
+  await expect(page.getByTestId("stone")).toHaveCount(0);
+});
+
 test("start screen: Enter and Space on the board open New game; Cancel gives the focus back", async ({ page }) => {
   await page.goto("/");
   const board = page.getByRole("application");
