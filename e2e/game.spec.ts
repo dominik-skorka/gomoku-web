@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { devices, expect, type Page, test } from "@playwright/test";
+import { devices, expect, type Locator, type Page, test } from "@playwright/test";
 
 // The shipped config.json also names a Rust server.  Unless a test answers for
 // it, it is down: no test may reach one that happens to run on this machine.
@@ -586,6 +586,54 @@ async function stubBrains(page: Page) {
   });
 }
 
+/** Unfold the engine's parameters in the level settings. */
+const openAdvanced = (dialog: Locator) => dialog.getByTestId("advanced").locator("> summary").click();
+
+test("level settings: the parameters are folded, with the number of changed ones", async ({ page }) => {
+  await stubBrains(page);
+  await page.goto("/");
+  const open = page.getByRole("button", { name: "Difficulty levels" });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
+  const advanced = dialog.getByTestId("advanced");
+  const title = advanced.locator("> summary");
+  const depth = dialog.locator("#param-depth");
+  await dialog.getByRole("tab", { name: /Easy/ }).click();
+  // The shipped Easy sets the depth to 2, the server plays 3.
+  await expect(title).toHaveText("Advanced Changed: 1");
+  await expect(dialog.getByLabel("Algorithm")).toBeVisible();
+  await expect(depth).toHaveCount(1);
+  await expect(depth).toBeHidden();
+
+  await title.focus();
+  await page.keyboard.press("Enter");
+  await expect(depth).toBeVisible();
+  // The server's own value is no change.
+  await depth.fill("3");
+  await expect(title).toHaveText("Advanced");
+
+  // Still unfolded at another level.  A setting inside a group counts too, a
+  // group that is folded by itself does not fold the parameters.
+  await dialog.getByRole("tab", { name: /Master/ }).click();
+  await expect(dialog.locator("#param-pns_time_s")).toBeVisible();
+  await expect(title).toHaveText("Advanced");
+  await dialog.locator("#param-pns_time_s").fill("7");
+  const group = dialog.getByTestId("group-threats");
+  await group.locator("summary").click();
+  await group.locator("#param-threats-own-fours").selectOption("false");
+  await expect(title).toHaveText("Advanced Changed: 2");
+  await group.locator("summary").click();
+  await expect(group.locator("#param-threats-own-fours")).toBeHidden();
+  await expect(dialog.locator("#param-pns_time_s")).toBeVisible();
+
+  // Folded again in a window opened anew.
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  await open.click();
+  await expect(title).toHaveText("Advanced Changed: 2");
+  await expect(dialog.locator("#param-pns_time_s")).toBeHidden();
+});
+
 test("level settings: show the server's values, mark and send changes, restore them", async ({ page }) => {
   // The shipped levels on one server; for several see below.
   await page.route("**/config.json", async (route) => {
@@ -602,6 +650,7 @@ test("level settings: show the server's values, mark and send changes, restore t
   await page.getByRole("button", { name: "Difficulty levels" }).click();
   const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
   await dialog.getByRole("tab", { name: /Easy/ }).click();
+  await openAdvanced(dialog);
   await expect(dialog.getByLabel("Algorithm")).toHaveValue("negamax");
   // config.json sets Easy's depth to 2; the server plays 3: marked as changed.
   await expect(dialog.locator("#param-depth")).toHaveValue("2");
@@ -664,6 +713,7 @@ test("level settings: a setting of a named string type is a text field", async (
   await page.getByRole("button", { name: "Difficulty levels" }).click();
   const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
   await dialog.getByRole("tab", { name: /Hard/ }).click();
+  await openAdvanced(dialog);
   await expect(dialog.locator("#param-evaluator")).toHaveValue("pattern");
   await expect(dialog.getByTestId("group-evaluator")).toHaveCount(0);
   await dialog.locator("#param-evaluator").fill("pattern_open3");
@@ -690,6 +740,7 @@ test("level settings: nested groups send the whole group with the change", async
   await page.getByRole("button", { name: "Difficulty levels" }).click();
   const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
   await dialog.getByRole("tab", { name: /Master/ }).click();
+  await openAdvanced(dialog);
   const group = dialog.getByTestId("group-threats");
   await group.locator("summary").click();
   await expect(group.locator("#param-threats-own-fours")).toHaveValue("true");
@@ -714,6 +765,7 @@ test("level settings: nested groups send the whole group with the change", async
   // Back to the default: the group is no longer overridden at all.
   await page.getByRole("button", { name: "Difficulty levels" }).click();
   await dialog.getByRole("tab", { name: /Master/ }).click();
+  await openAdvanced(dialog);
   // The dialog keeps the section's open/closed state.
   if (!(await group.evaluate((d) => (d as HTMLDetailsElement).open))) await group.locator("summary").click();
   await group.getByRole("button", { name: "threats.own.fours: Restore the default" }).click();
@@ -735,6 +787,7 @@ test("level settings: a value typed as soon as the server answers is saved", asy
   await page.getByRole("button", { name: "Difficulty levels" }).click();
   const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
   await dialog.getByRole("tab", { name: /Master/ }).click();
+  await openAdvanced(dialog);
   await dialog.getByLabel("Algorithm").selectOption({ label: "negamax" });
   const depth = dialog.locator("#param-depth");
   await expect(depth).toBeDisabled();
@@ -768,6 +821,7 @@ test("level settings: without the server's values they can still be changed", as
   await page.getByRole("button", { name: "Difficulty levels" }).click();
   const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
   await dialog.getByRole("tab", { name: /Easy/ }).click();
+  await openAdvanced(dialog);
   const depth = dialog.locator("#param-depth");
   await expect(depth).toBeDisabled();
   // The page asks a few times before it gives up.
@@ -793,6 +847,7 @@ test("level settings: without a connection they can still be changed", async ({ 
   await page.goto("/");
   await page.getByRole("button", { name: "Difficulty levels" }).click();
   const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
+  await openAdvanced(dialog);
   await expect(dialog.locator("#param-depth")).toBeVisible();
   await context.setOffline(true);
   await dialog.getByLabel("Algorithm").selectOption({ label: "threat" });
@@ -810,6 +865,7 @@ test("level settings: the window keeps its size between levels, no tab focused o
     .toBe(true);
   for (const tab of await dialog.getByRole("tab").all()) await expect(tab).not.toBeFocused();
   await dialog.getByRole("tab", { name: /Master/ }).click();
+  await openAdvanced(dialog);
   await expect(dialog.locator("#param-pns_time_s")).toBeVisible();
   const master = await dialog.boundingBox();
   await dialog.getByRole("tab", { name: /Easy/ }).click();
@@ -827,6 +883,12 @@ test("level settings: the scrollbar stays inside the rounded window, between tit
   await page.getByRole("button", { name: "Difficulty levels" }).click();
   const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
   await dialog.getByRole("tab", { name: /Master/ }).click();
+  // Not with a click, which would move the focus and scroll to the title.
+  const unfold = () =>
+    dialog.getByTestId("advanced").evaluate((d: HTMLDetailsElement) => {
+      d.open = true;
+    });
+  await unfold();
   await expect(dialog.locator("#param-pns_time_s")).toBeVisible();
   const close = dialog.getByRole("button", { name: "Close" });
   const layout = await dialog.evaluate(
@@ -864,6 +926,7 @@ test("level settings: the scrollbar stays inside the rounded window, between tit
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: "Difficulty levels" }).click();
+  await unfold();
   await expect(dialog.locator("#param-pns_time_s")).toBeVisible();
   const scrolled = () => dialog.evaluate((d) => Math.max(...[d, ...d.querySelectorAll("*")].map((e) => e.scrollTop)));
   expect(await scrolled()).toBe(0);
@@ -930,6 +993,7 @@ test("several servers: the same engine from each plays in one game", async ({ pa
   const { python, rust } = await stubTwoServers(page);
   await page.goto("/");
   const dialog = await openLevel(page, /Hard/);
+  await openAdvanced(dialog);
   const engine = dialog.getByLabel("Algorithm");
   await expect(engine.locator("optgroup")).toHaveCount(2);
   await expect(engine.locator('optgroup[label="Python"] option')).toHaveText(["negamax", "alphabeta", "threat"]);
@@ -1054,6 +1118,7 @@ test("a single named server: looks as before, but a change is saved with its ser
   );
   await page.goto("/");
   const dialog = await openLevel(page, /Hard/);
+  await openAdvanced(dialog);
   await dialog.getByLabel("Algorithm").selectOption("negamax");
   await expect(dialog.locator("optgroup")).toHaveCount(0);
   await expect(dialog.getByTestId("level-server")).toHaveCount(0);
@@ -1446,6 +1511,7 @@ test("own levels: add, name, play, delete during the game", async ({ page }) => 
   const { python, rust } = await stubTwoServers(page);
   await page.goto("/");
   const dialog = await openLevel(page, /Hard/);
+  await openAdvanced(dialog);
   // The shipped levels cannot be renamed or deleted.
   await expect(dialog.getByLabel("Name")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Delete level" })).toHaveCount(0);

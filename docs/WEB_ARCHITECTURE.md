@@ -279,6 +279,11 @@ highlighted, with the default beside them and a button back to it; a
 value equal to the default is not stored as an override.  Explanations
 from the schema sit in (i) tooltips (hover, focus, or tap on touch).
 
+The parameters are for advanced users, so they are folded in the section
+"Advanced" each time the window opens; the algorithm stays in view.  The
+section's title tells how many values differ from the server's, nested ones
+included, so that a folded change is noticed.
+
 Nested settings (e.g. `threats.own.split_fours`, the `fallback` alpha-beta
 tuning of the threat brain) are collapsible groups.  The API merges
 `brain_overrides` one level deep, so a change inside a group sends the
