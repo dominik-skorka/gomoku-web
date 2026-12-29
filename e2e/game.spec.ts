@@ -600,7 +600,7 @@ test("level settings: the parameters are folded, with the number of changed ones
   const depth = dialog.locator("#param-depth");
   await dialog.getByRole("tab", { name: /Easy/ }).click();
   // The shipped Easy sets the depth to 2, the server plays 3.
-  await expect(title).toHaveText("AdvancedChanged: 1");
+  await expect(title).toHaveText("Advanced Changed: 1");
   await expect(dialog.getByLabel("Algorithm")).toBeVisible();
   await expect(depth).toHaveCount(1);
   await expect(depth).toBeHidden();
@@ -621,7 +621,7 @@ test("level settings: the parameters are folded, with the number of changed ones
   const group = dialog.getByTestId("group-threats");
   await group.locator("summary").click();
   await group.locator("#param-threats-own-fours").selectOption("false");
-  await expect(title).toHaveText("AdvancedChanged: 2");
+  await expect(title).toHaveText("Advanced Changed: 2");
   await group.locator("summary").click();
   await expect(group.locator("#param-threats-own-fours")).toBeHidden();
   await expect(dialog.locator("#param-pns_time_s")).toBeVisible();
@@ -630,7 +630,7 @@ test("level settings: the parameters are folded, with the number of changed ones
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
   await open.click();
-  await expect(title).toHaveText("AdvancedChanged: 2");
+  await expect(title).toHaveText("Advanced Changed: 2");
   await expect(dialog.locator("#param-pns_time_s")).toBeHidden();
 });
 

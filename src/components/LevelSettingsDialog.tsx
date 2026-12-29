@@ -546,9 +546,9 @@ function LevelEditor({
           onToggle={(e) => onAdvanced(e.currentTarget.open)}
         >
           <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">
-            {t.advanced}
+            {t.advanced}{" "}
             {changedCount > 0 && (
-              <span className="ml-2 text-xs font-medium text-accent">
+              <span className="ml-1 text-xs font-medium text-accent">
                 {t.changedCount}: <span className="tabular-nums">{changedCount}</span>
               </span>
             )}
