@@ -355,6 +355,8 @@ export function App({ script }: { script: string }) {
                 winLine={winLine}
                 hint={viewing ? null : hint}
                 onPlay={play}
+                // Else the page seems to hang for who clicks the board first.
+                onStart={state.started ? null : controls.onNewGame}
                 paint={paint}
               />
             </div>

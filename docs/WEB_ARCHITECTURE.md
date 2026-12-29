@@ -123,6 +123,10 @@ has what is known by then.  GitHub fills in the fields that have these
 ids.  The name of the file and the two ids are the contract between the two
 repositories.  Nothing is sent before the user sends the form.
 
+Until the first game starts, a click or tap on the board, or Enter or Space
+on it, opens "New game", as the button does; otherwise the page would seem to
+hang ([#53](https://github.com/dominik-skorka/gomoku-web/issues/53)).
+
 The start screen has an easter egg ([gomoku#120](https://github.com/dominik-skorka/gomoku/issues/120)): left idle for
 `idleDefragSeconds` (config.json, default 30, `0` = off), the board turns
 into a disk being defragmented, inspired by the Windows 95/98

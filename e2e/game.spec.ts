@@ -79,6 +79,9 @@ test("human vs engine: five in a row wins and turns blue", async ({ page }) => {
   await expect(bar(page, "black")).toContainText("Wins");
   await expect(bar(page, "white")).not.toContainText("Wins");
   await expect(page.getByTestId("winning-stone")).toHaveCount(5);
+  // Only before the first game does the board open New game.
+  await tap(page, 12, 12);
+  await expect(page.getByRole("dialog")).toBeHidden();
 });
 
 test("human vs human: colours alternate on one device and undo takes back one move", async ({ page }) => {
@@ -407,14 +410,57 @@ test("loading or reloading the page does not start a game; New game → Start do
     expect(requests).toHaveLength(0);
     await expect(bar(page, "black").getByTestId("clock")).toHaveText("0:00");
     await expect(bar(page, "white").getByTestId("clock")).toHaveText("0:00");
-    // The board ignores taps before the game starts.
+    // Before the game starts a tap on the board only opens New game.
     await tap(page, 3, 3);
+    await expect(page.getByRole("dialog")).toBeVisible();
     await expect(moveItems(page)).toHaveCount(0);
+    expect(requests).toHaveLength(0);
   }
+  await page.keyboard.press("Escape");
   await startDefault(page);
   await expect(moveItems(page)).toHaveCount(1);
   expect(requests).toHaveLength(1);
   await expect(status(page)).toHaveText(/Your move/);
+});
+
+test("start screen: a click on the board opens New game, wherever it is, and again after Cancel", async ({ page }) => {
+  await page.goto("/");
+  const dialog = page.getByRole("dialog");
+  // Corners, where the backdrop appears, and the middle, where the dialog does.
+  for (const [row, col] of [
+    [0, 0],
+    [7, 7],
+    [14, 14],
+    [10, 9],
+  ] as const) {
+    await tap(page, row, col);
+    await expect(dialog.getByRole("heading", { name: "New game" })).toBeFocused();
+    // What the browser still sends after a tap does not reach the dialog.
+    await page.waitForTimeout(400);
+    await expect(dialog).toBeVisible();
+    await expect(status(page)).toHaveText("Press New game to start.");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await expect(page.getByTestId("stone")).toHaveCount(0);
+
+  await startDefault(page);
+  await tap(page, 3, 3);
+  await expect(page.getByTestId("stone").first()).toBeVisible();
+  await expect(dialog).toBeHidden();
+});
+
+test("start screen: Enter and Space on the board open New game; Cancel gives the focus back", async ({ page }) => {
+  await page.goto("/");
+  const board = page.getByRole("application");
+  const dialog = page.getByRole("dialog");
+  for (const key of ["Enter", "Space"]) {
+    await board.press(key);
+    await expect(dialog.getByRole("heading", { name: "New game" })).toBeFocused();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(board).toBeFocused();
+  }
 });
 
 const BRAINS = {
@@ -1168,6 +1214,17 @@ test("defrag: a new game removes it; opening and cancelling the dialog does not"
   await expect(defragPanel(page)).toHaveCount(0);
 });
 
+test("defrag: a click on the board opens New game; Cancel leaves it running", async ({ page }) => {
+  await openIdle(page);
+  await page.clock.runFor(30_000);
+  await expect(defragPanel(page)).toBeVisible();
+  await tap(page, 3, 3);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "New game" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(defragPanel(page)).toHaveAttribute("data-status", "running");
+});
+
 test("defrag: idleDefragSeconds 0 in config.json turns it off", async ({ page }) => {
   await page.route("**/config/config.json", async (route) => {
     const response = await route.fetch();
@@ -1613,6 +1670,7 @@ test("save and load: a finished game comes back step by step, without asking an 
   await expect(button(page, "Save game")).toBeDisabled();
   await tap(page, 12, 12);
   await expect(moveItems(page)).toHaveCount(9);
+  await expect(page.getByRole("dialog")).toBeHidden();
   expect(requests).toHaveLength(asked);
 });
 
