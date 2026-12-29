@@ -11,12 +11,14 @@ const file = (...versions: unknown[]) => ({ versions });
 
 describe("the changelog", () => {
   it("is read in the language of the page, in the order of the file", () => {
-    const raw = file(entry(), entry({ version: "0.1.0-beta.1", date: "2027-01-02" }));
+    const nightly = { version: "0.5.0-nightly.20261229T2213", date: "2026-12-29", changes: { en: ["Only English."] } };
+    const raw = file(nightly, entry(), entry({ version: "0.1.0-beta.1", date: "2027-01-02" }));
     expect(parseChangelog(raw, "pl")).toEqual([
+      { version: "0.5.0-nightly.20261229T2213", date: "2026-12-29", changes: ["Only English."] },
       { version: "0.2.0", date: "2027-01-10", changes: ["Nowość."] },
       { version: "0.1.0-beta.1", date: "2027-01-02", changes: ["Nowość."] },
     ]);
-    expect(parseChangelog(raw, "en")?.[0]?.changes).toEqual(["News."]);
+    expect(parseChangelog(raw, "en")?.[1]?.changes).toEqual(["News."]);
   });
 
   it("is in English where a language is missing", () => {
@@ -30,7 +32,7 @@ describe("the changelog", () => {
     ["an entry that is none", file(entry(), null)],
     ["a version that is none", file(entry({ version: "../x" }))],
     ["a version in development", file(entry({ version: "0.2.0-dev" }))],
-    ["a nightly version", file(entry({ version: "0.5.0-nightly.20261229" }))],
+    ["a nightly version without its day", file(entry({ version: "0.5.0-nightly.1" }))],
     ["a date that is none", file(entry({ date: null }))],
     ["no changes", file(entry({ changes: undefined }))],
     ["an empty list of changes", file(entry({ changes: { en: [] } }))],

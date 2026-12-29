@@ -111,9 +111,9 @@ version of the package. In the image built from the commit it fails for a seriou
 
 ## Releases
 
-"About" in the footer of the page shows the author, a link to report a problem,
-and the version and commit of the page and of each server that it uses. A second
-tab, "Changelog", shows what changed between the versions of the website, if
+The footer of the page shows the version of the website and has a button to
+report a problem. "About" there shows the author, and the version and commit of
+the page and of each server that it uses. A second tab, "Changelog", shows what changed between the versions of the website, if
 the deployment serves that list
 ([format](docs/WEB_ARCHITECTURE.md#components)).
 

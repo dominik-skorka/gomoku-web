@@ -58,7 +58,7 @@ test("about: names what is running and compares it with the manifest", async ({ 
   await expect(row(page, "Python server")).toHaveText("Python server0.6.0part of this version111111111111");
   await expect(row(page, "Rust server")).toHaveText("Rust server0.1.0 +12part of this version222222222222");
   // The dev server's page is built from this checkout.
-  await expect(row(page, "Page")).toContainText("differs from this version");
+  await expect(row(page, "Web page")).toContainText("differs from this version");
   await expect(dialog(page).getByRole("link", { name: "0.1.0-beta.1" })).toHaveAttribute(
     "href",
     "https://github.com/dominik-skorka/gomoku-deploy/releases/tag/v0.1.0-beta.1",
@@ -125,6 +125,15 @@ test("about: without a manifest it shows what is running", async ({ page }) => {
   await expect(dialog(page)).not.toContainText("this version");
 });
 
+test("about: one line parts the versions from the buttons", async ({ page }) => {
+  await setUp(page);
+  await opener(page).click();
+  const lines = await dialog(page)
+    .getByRole("list", { name: "Versions" })
+    .evaluate((list) => [list, list.lastElementChild].map((e) => e && getComputedStyle(e).borderBottomWidth));
+  expect(lines).toEqual(["0px", "0px"]);
+});
+
 test("about: copies the same as text", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await setUp(page);
@@ -132,7 +141,7 @@ test("about: copies the same as text", async ({ page, context }) => {
   await dialog(page).getByRole("button", { name: "Copy" }).click();
   await expect(dialog(page).getByRole("status")).toHaveText("Copied.");
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  expect(text).toContain("Gomoku 0.1.0-beta.1 (2027-01-10)\nPage: ");
+  expect(text).toContain("Gomoku 0.1.0-beta.1 (2027-01-10)\nWeb page: ");
   expect(text).toContain("\nPython server: 0.6.0, 111111111111, part of this version\n");
 
   await dialog(page).getByRole("button", { name: "Close" }).click();
@@ -172,18 +181,47 @@ test("about: long names and versions do not make it scroll sideways", async ({ p
 });
 
 const LINKEDIN = "https://www.linkedin.com/in/dominik-skorka/";
-const reportLink = (page: Page) => dialog(page).getByRole("link", { name: "Report a problem on GitHub (new tab)" });
+const reportDialog = (page: Page) => page.getByRole("dialog", { name: "Report a problem" });
+const reportLink = (page: Page) => reportDialog(page).getByRole("link", { name: "Report on GitHub (new tab)" });
 
-test('about: the footer shows the version and commit of the page, as "About" does', async ({ page }) => {
+for (const version of ["0.5.0-nightly.20261229T1753", "0.5.0-dev"]) {
+  test(`about: the footer shows the version of the website, ${version}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await setUp(page, { ...release, version });
+    await expect(footer(page)).toContainText(`Version ${version}`);
+    const link = footer(page).getByRole("link", { name: version });
+    // Between releases there is nothing to lead to.
+    if (version.endsWith("-dev")) await expect(link).toHaveCount(0);
+    else
+      await expect(link).toHaveAttribute(
+        "href",
+        `https://github.com/dominik-skorka/gomoku-deploy/releases/tag/v${version}`,
+      );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
+}
+
+test("about: the footer names the version that this page came with, also after an update", async ({ page }) => {
   await setUp(page);
+  await expect(footer(page)).toContainText("Version 0.1.0-beta.1");
+  await page.route("**/config/release.json", (route) => route.fulfill({ json: { ...release, version: "0.2.0" } }));
+  // As when the user comes back to the tab.
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await opener(page).click();
+  await expect(dialog(page).getByTestId("about-site")).toContainText("Gomoku 0.2.0");
+  await expect(footer(page)).toContainText("Version 0.1.0-beta.1");
+});
+
+test('about: without a manifest the footer shows version and commit of the page, as "About" does', async ({ page }) => {
+  await setUp(page, null);
   const shown = await footer(page)
     .getByText(/^Version /)
     .textContent();
   const [, version = "", commit = ""] = /^Version (\d+\.\d+\.\d+\S*) \(([0-9a-f]{7,12})\)$/.exec(shown ?? "") ?? [];
   expect(version, `"${shown}" is not a version and a commit`).not.toBe("");
   await opener(page).click();
-  await expect(row(page, "Page")).toContainText(version);
-  await expect(row(page, "Page")).toContainText(commit);
+  await expect(row(page, "Web page")).toContainText(version);
+  await expect(row(page, "Web page")).toContainText(commit);
 });
 
 test("about: the footer and the dialog name the author", async ({ page }) => {
@@ -209,23 +247,33 @@ test("about: a problem is reported with the versions and the browser, by keyboar
   const report = footer(page).getByRole("button", { name: "Report a problem" });
   await report.focus();
   await page.keyboard.press("Enter");
-  await expect(reportLink(page)).toBeFocused();
+  await expect(reportDialog(page).getByRole("heading")).toBeFocused();
+  await expect(reportDialog(page)).toContainText("Reports are public and need a GitHub account.");
+  await expect(dialog(page)).toBeHidden();
   await expect(reportLink(page)).toHaveAttribute("target", "_blank");
-  await expect(row(page, "Rust server")).toContainText("does not answer");
-  await expect(row(page, "Python server")).toContainText("part of this version");
+  await expect(reportLink(page)).toHaveAttribute("href", /Rust\+server%3A\+does\+not\+answer/);
+  await expect(reportLink(page)).toHaveAttribute("href", /Python\+server%3A\+0\.6\.0/);
 
   const url = new URL((await reportLink(page).getAttribute("href")) ?? "");
   expect(url.origin + url.pathname).toBe("https://github.com/dominik-skorka/gomoku-deploy/issues/new");
   expect([...url.searchParams.keys()]).toEqual(["template", "versions", "browser"]);
   expect(url.searchParams.get("template")).toBe("problem.yml");
-  expect(url.searchParams.get("versions")).toContain("Gomoku 0.1.0-beta.1 (2027-01-10)\nPage: ");
+  expect(url.searchParams.get("versions")).toContain("Gomoku 0.1.0-beta.1 (2027-01-10)\nWeb page: ");
   expect(url.searchParams.get("versions")).toContain("\nPython server: 0.6.0, 111111111111, part of this version\n");
   expect(url.searchParams.get("versions")).toContain("\nRust server: does not answer");
   expect(url.searchParams.get("browser")).toBe(await page.evaluate(() => navigator.userAgent));
 
   await page.keyboard.press("Escape");
-  await expect(dialog(page)).toBeHidden();
+  await expect(reportDialog(page)).toBeHidden();
   await expect(report).toBeFocused();
+  await report.click();
+  await expect(reportDialog(page)).toBeVisible();
+  // Beside the window.
+  await page.mouse.click(5, 5);
+  await expect(reportDialog(page)).toBeHidden();
+  await opener(page).click();
+  await expect(row(page, "Python server")).toContainText("part of this version");
+  await expect(dialog(page)).not.toContainText("GitHub account");
 });
 
 test("about: a report does not wait for the manifest or a silent server", async ({ page }) => {
@@ -245,9 +293,8 @@ test("about: a report does not wait for the manifest or a silent server", async 
   await expect
     .poll(versions)
     .toMatch(
-      /^Gomoku\nPage: \d+\.\d+\.\d+.*, [0-9a-f]{7,12}.*\nPython server: 0\.0\.9, 111111111111\nRust server: no answer yet$/,
+      /^Gomoku\nWeb page: \d+\.\d+\.\d+.*, [0-9a-f]{7,12}.*\nPython server: 0\.0\.9, 111111111111\nRust server: no answer yet$/,
     );
-  await expect(row(page, "Page")).toContainText("asking…");
   answer();
   await expect.poll(versions).toContain("\nRust server: 0.1.0 +12, 222222222222, part of this version");
 });
@@ -326,6 +373,31 @@ test("about: the changelog lists the versions and marks the running one", async 
   expect(await panel.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
 });
 
+for (const [locale, mark] of [
+  ["en-US", "this version"],
+  ["pl-PL", "ta wersja"],
+] as const) {
+  test.describe(locale, () => {
+    test.use({ locale });
+    test("about: the changelog starts with the running nightly version, in English", async ({ page }) => {
+      const version = "0.5.0-nightly.20261229T2213";
+      const nightly = { version, date: "2026-12-29", changes: { en: ["Only in English."] } };
+      await serveChangelog(page, { versions: [nightly, ...changelog.versions] });
+      await setUp(page, { ...release, version, date: "2026-12-29" });
+      await footer(page).getByRole("button").first().click();
+      const box = page.getByRole("dialog");
+      await box.getByRole("tab", { name: "Changelog" }).click();
+      const first = box.getByRole("tabpanel").locator("ol > li").first();
+      await expect(first).toContainText(`2026-12-29${mark}Only in English.`);
+      await expect(first.getByRole("link")).toHaveAttribute(
+        "href",
+        `https://github.com/dominik-skorka/gomoku-deploy/releases/tag/v${version}`,
+      );
+      await expect(box.getByText(mark, { exact: true })).toHaveCount(1);
+    });
+  });
+}
+
 test("about: the tabs by keyboard; every opening starts on the first one", async ({ page }) => {
   await serveChangelog(page);
   await setUp(page);
@@ -343,13 +415,12 @@ test("about: the tabs by keyboard; every opening starts on the first one", async
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
-  await footer(page).getByRole("button", { name: "Report a problem" }).click();
+  await opener(page).click();
   await expect(tab(page, "Overview")).toHaveAttribute("aria-selected", "true");
-  await expect(reportLink(page)).toBeFocused();
 });
 
 test("about: it opens at its top again after scrolling", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 560 });
+  await page.setViewportSize({ width: 390, height: 480 });
   await serveChangelog(page);
   await setUp(page);
   await opener(page).click();

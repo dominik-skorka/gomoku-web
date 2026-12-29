@@ -11,7 +11,9 @@ import { FIRST, MoveNav } from "./components/MoveNav";
 import { NewGameDialog } from "./components/NewGameDialog";
 import { NewVersion } from "./components/NewVersion";
 import { PlayerBar } from "./components/PlayerBar";
+import { ReportDialog } from "./components/ReportDialog";
 import { ResignDialog } from "./components/ResignDialog";
+import { SiteVersion } from "./components/SiteVersion";
 import { Button, Card, linkClass, NewTabIcon } from "./components/ui";
 import { COLORS, type DefragAction, kindAt } from "./defrag/defrag";
 import { useDefrag, useIdle } from "./defrag/useDefrag";
@@ -400,8 +402,8 @@ export function App({ script }: { script: string }) {
           </a>
         </span>
         {/* The last one, so that on a phone it is what moves to a second line. */}
-        <span className="inline-flex min-h-6 items-center tabular-nums sm:ml-auto">
-          {t.version} {__APP_VERSION__} ({__GIT_SHA__})
+        <span className="inline-flex min-h-6 items-center gap-1 tabular-nums sm:ml-auto">
+          <SiteVersion />
         </span>
       </footer>
 
@@ -416,7 +418,9 @@ export function App({ script }: { script: string }) {
         onClose={() => setResignOpen(false)}
       />
 
-      <AboutDialog open={about !== null} report={about === "report"} onClose={() => setAbout(null)} />
+      <AboutDialog open={about === "about"} onClose={() => setAbout(null)} />
+
+      <ReportDialog open={about === "report"} onClose={() => setAbout(null)} />
 
       <LevelSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 

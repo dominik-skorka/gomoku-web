@@ -13,7 +13,7 @@ ADR-5 and ADR-6) is described in
 | Replaceable alone | The page is one image, built, upgraded and restarted without the servers |
 | Survives failures | The game is in the browser, so a server can restart during it; one that is down only hides its engines |
 | Modern look on phone, tablet and laptop | React SPA, responsive layout, SVG board, light/dark theme |
-| Versioned | `package.json` version and Git commit in the footer and in `/version.json`; "About" shows every component |
+| Versioned | The version of the website in the footer; `package.json` version and Git commit in `/version.json`; "About" shows every component |
 | Observable | `/healthz` in the container |
 
 ## Components
@@ -44,7 +44,7 @@ flowchart LR
 
 The page is a React 19 single-page application (Vite 8, TypeScript 6,
 Tailwind CSS 4, Motion), built once into static files that Caddy serves in
-the image `gomoku-web`.  It shows the same build in its footer and in
+the image `gomoku-web`.  It names the same build in "About" and in
 `GET /version.json`: the version of `package.json` and the Git commit.
 
 An open page goes on running the code it was loaded with.  So it asks for
@@ -57,10 +57,9 @@ by itself: that would lose the game, which it does not keep.  Changes of
 `config.json` or the texts alone do not count as a new version.
 
 The footer opens "About" (`src/components/AboutDialog.tsx`,
-`src/lib/about.ts`): the author, a link to report a problem, the version of
-the website, and the version and commit of the page and of each server in
-`config.json`.  It joins two sources, each
-asked whenever the dialog opens:
+`src/lib/about.ts`): the author, the version of the website, and the version
+and commit of the page and of each server in `config.json`.  It joins two
+sources (`src/lib/useVersions.ts`), each asked whenever the dialog opens:
 
 - **What runs.** The page knows its own build.  A server says it in `engine`
   of `GET /v1/brains/{name}/settings`; the page asks for the first brain that
@@ -93,6 +92,10 @@ different.  A missing manifest is answered with the page itself; that, or a
 file that does not have these fields, counts as no manifest, and "About"
 shows only what runs.
 
+The footer shows the version of the manifest, which leads to its release; it
+asks once, when the page loads.  Without a manifest it shows the version and
+commit of the page.
+
 A second tab, "Changelog", shows what changed between the versions of the
 website (`src/lib/changelog.ts`).  Its source is `/config/changelog.json`,
 which gomoku-deploy owns and serves too, so the list ends at the deployed
@@ -112,12 +115,14 @@ version.  The texts are short, for players, and plain text:
 
 The newest version comes first; the page keeps the order.  Each number leads
 to its release on GitHub, and the version of the manifest is marked.  English
-stands in for a missing language.  Without the file, or with one that does not
+stands in for a missing language; the entry of a nightly version has only
+English.  Without the file, or with one that does not
 have these fields, "About" has no tabs.
 
 A problem is reported on GitHub, in the form
-`.github/ISSUE_TEMPLATE/problem.yml` of gomoku-deploy.  The page only links to
-it, with the text that "Copy" gives and the browser's user agent in the
+`.github/ISSUE_TEMPLATE/problem.yml` of gomoku-deploy.  The footer opens a
+small window (`src/components/ReportDialog.tsx`) that says that a report is
+public.  It only links to the form, with the text that "Copy" gives and the browser's user agent in the
 parameters `versions` and `browser`; until everything has answered, the text
 has what is known by then.  GitHub fills in the fields that have these
 ids.  The name of the file and the two ids are the contract between the two

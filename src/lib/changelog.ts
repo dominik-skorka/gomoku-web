@@ -1,4 +1,4 @@
-import { isRecord, RELEASE, readConfigFile } from "./about";
+import { isPublished, isRecord, readConfigFile } from "./about";
 import { type Lang, locale } from "./i18n";
 
 /**
@@ -24,7 +24,7 @@ export function parseChangelog(raw: unknown, lang: Lang = locale): readonly Vers
     if (!isRecord(entry) || !isRecord(entry.changes)) return null;
     const { version, date } = entry;
     const changes = entry.changes[lang] ?? entry.changes.en;
-    if (typeof version !== "string" || !RELEASE.test(version)) return null;
+    if (typeof version !== "string" || !isPublished(version)) return null;
     if (typeof date !== "string" || !/^\d{4}-\d\d-\d\d$/.test(date) || !isTexts(changes)) return null;
     if (versions.some((v) => v.version === version)) return null;
     versions.push({ version, date, changes });
