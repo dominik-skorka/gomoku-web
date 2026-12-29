@@ -57,7 +57,10 @@ const SHORT = 12;
 const TIME_LIMIT_MS = 10_000;
 
 export const RELEASE = /^\d+\.\d+\.\d+(-(beta|rc)\.\d+)?$/;
+/** The website of one evening, by its date; only the website has such versions. */
+const NIGHTLY = /^\d+\.\d+\.\d+-nightly\.\d{8}$/;
 const DEVELOPMENT = /^\d+\.\d+\.\d+-dev$/;
+const isPublished = (version: string) => RELEASE.test(version) || NIGHTLY.test(version);
 export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -65,7 +68,7 @@ export const isRecord = (v: unknown): v is Record<string, unknown> =>
 export function parseManifest(raw: unknown): Manifest | null {
   if (!isRecord(raw) || !isRecord(raw.components)) return null;
   const { version, date = null } = raw;
-  if (typeof version !== "string" || !(RELEASE.test(version) || DEVELOPMENT.test(version))) return null;
+  if (typeof version !== "string" || !(isPublished(version) || DEVELOPMENT.test(version))) return null;
   if (date !== null && (typeof date !== "string" || !/^\d{4}-\d\d-\d\d$/.test(date))) return null;
   const components: Record<string, ManifestComponent> = {};
   for (const [name, c] of Object.entries(raw.components)) {
@@ -154,7 +157,7 @@ export function aboutRow(label: string, running: Running, manifest: Manifest | n
 
 /** The release of the website, null between releases. */
 export function releaseUrl({ version }: Pick<Manifest, "version">): string | null {
-  return RELEASE.test(version) ? `${GITHUB}/gomoku-deploy/releases/tag/v${version}` : null;
+  return isPublished(version) ? `${GITHUB}/gomoku-deploy/releases/tag/v${version}` : null;
 }
 
 /**

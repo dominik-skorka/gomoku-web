@@ -27,12 +27,23 @@ describe("the manifest", () => {
     expect(manifest({}, { version: "0.1.0-dev", date: null })).toMatchObject({ version: "0.1.0-dev", date: null });
   });
 
+  it("may be that of a nightly version", () => {
+    const nightly = manifest({}, { version: "0.5.0-nightly.20261229", date: "2026-12-29" });
+    expect(nightly).toMatchObject({ version: "0.5.0-nightly.20261229", date: "2026-12-29" });
+    expect(releaseUrl(nightly)).toBe(
+      "https://github.com/dominik-skorka/gomoku-deploy/releases/tag/v0.5.0-nightly.20261229",
+    );
+  });
+
   it.each([
     ["the page itself, where the file is missing", "<!doctype html>"],
     ["no object", "null"],
     ["no components", JSON.stringify(file({}, { components: undefined }))],
     ["a version that is none", JSON.stringify(file({}, { version: "../x" }))],
     ["a pre-release in development", JSON.stringify(file({}, { version: "0.1.0-beta.1-dev" }))],
+    ["a nightly version without a date", JSON.stringify(file({}, { version: "0.5.0-nightly" }))],
+    ["a nightly version with a number", JSON.stringify(file({}, { version: "0.5.0-nightly.1" }))],
+    ["a component with a nightly version", JSON.stringify(file({ version: "0.5.0-nightly.20261229" }))],
     ["a date that is none", JSON.stringify(file({}, { date: "soon" }))],
     ["a component without a commit", JSON.stringify(file({ revision: "main" }))],
     ["a component whose version is none", JSON.stringify(file({ version: "1" }))],

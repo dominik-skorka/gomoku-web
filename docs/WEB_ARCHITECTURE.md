@@ -81,6 +81,7 @@ asked whenever the dialog opens:
 ```
 
 `version` may end in `-dev`, and `date` is `null`, between releases.  A
+nightly version ends in `-nightly.` and its day, `0.5.0-nightly.20261229`.  A
 component has the name that its server gives in `engine`, and version
 `0.0.0` before its first release.  "0.1.0 +12" is twelve commits after
 0.1.0.  Components are compared by commit, because the Python server writes a
