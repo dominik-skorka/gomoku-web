@@ -384,7 +384,7 @@ function DeleteLevel({ onDelete }: { onDelete: () => void }) {
           </Button>
         </>
       ) : (
-        <Button ref={safeRef} className="h-8 px-3 text-xs" onClick={() => setAsking(true)}>
+        <Button ref={safeRef} variant="danger" className="h-8 px-3 text-xs" onClick={() => setAsking(true)}>
           {t.deleteLevel}
         </Button>
       )}

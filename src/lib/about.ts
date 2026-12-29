@@ -56,11 +56,11 @@ const COMPONENTS = ["gomoku", "gomoku-rs", PAGE];
 const SHORT = 12;
 const TIME_LIMIT_MS = 10_000;
 
-export const RELEASE = /^\d+\.\d+\.\d+(-(beta|rc)\.\d+)?$/;
+const RELEASE = /^\d+\.\d+\.\d+(-(beta|rc)\.\d+)?$/;
 /** The website of one evening, by its date and maybe its time; only the website has such versions. */
 const NIGHTLY = /^\d+\.\d+\.\d+-nightly\.\d{8}(T\d{4})?$/;
 const DEVELOPMENT = /^\d+\.\d+\.\d+-dev$/;
-const isPublished = (version: string) => RELEASE.test(version) || NIGHTLY.test(version);
+export const isPublished = (version: string) => RELEASE.test(version) || NIGHTLY.test(version);
 export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
