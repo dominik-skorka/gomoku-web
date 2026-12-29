@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dominik-skorka/gomoku-deploy/actions/known-vulnerabilities@41436b43308f9375a02c729d8842049b9555978b # main
+      - uses: dominik-skorka/gomoku-deploy/actions/known-vulnerabilities@5d807f16496a358dcc57ee3e9a1fc70f2c5ec32f # main
         with:
           lockfiles: pnpm-lock.yaml
 
@@ -44,6 +44,6 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build --tag gomoku-web:local .
-      - uses: dominik-skorka/gomoku-deploy/actions/known-vulnerabilities@41436b43308f9375a02c729d8842049b9555978b # main
+      - uses: dominik-skorka/gomoku-deploy/actions/known-vulnerabilities@5d807f16496a358dcc57ee3e9a1fc70f2c5ec32f # main
         with:
           image: gomoku-web:local
