@@ -201,6 +201,17 @@ for (const version of ["0.5.0-nightly.20261229T1753", "0.5.0-dev"]) {
   });
 }
 
+test("about: the footer names the version that this page came with, also after an update", async ({ page }) => {
+  await setUp(page);
+  await expect(footer(page)).toContainText("Version 0.1.0-beta.1");
+  await page.route("**/config/release.json", (route) => route.fulfill({ json: { ...release, version: "0.2.0" } }));
+  // As when the user comes back to the tab.
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await opener(page).click();
+  await expect(dialog(page).getByTestId("about-site")).toContainText("Gomoku 0.2.0");
+  await expect(footer(page)).toContainText("Version 0.1.0-beta.1");
+});
+
 test('about: without a manifest the footer shows version and commit of the page, as "About" does', async ({ page }) => {
   await setUp(page, null);
   const shown = await footer(page)
@@ -255,6 +266,11 @@ test("about: a problem is reported with the versions and the browser, by keyboar
   await page.keyboard.press("Escape");
   await expect(reportDialog(page)).toBeHidden();
   await expect(report).toBeFocused();
+  await report.click();
+  await expect(reportDialog(page)).toBeVisible();
+  // Beside the window.
+  await page.mouse.click(5, 5);
+  await expect(reportDialog(page)).toBeHidden();
   await opener(page).click();
   await expect(row(page, "Python server")).toContainText("part of this version");
   await expect(dialog(page)).not.toContainText("GitHub account");
@@ -356,6 +372,31 @@ test("about: the changelog lists the versions and marks the running one", async 
   await expect(dialog(page).getByRole("button", { name: "Close" })).toBeInViewport();
   expect(await panel.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
 });
+
+for (const [locale, mark] of [
+  ["en-US", "this version"],
+  ["pl-PL", "ta wersja"],
+] as const) {
+  test.describe(locale, () => {
+    test.use({ locale });
+    test("about: the changelog starts with the running nightly version, in English", async ({ page }) => {
+      const version = "0.5.0-nightly.20261229T2213";
+      const nightly = { version, date: "2026-12-29", changes: { en: ["Only in English."] } };
+      await serveChangelog(page, { versions: [nightly, ...changelog.versions] });
+      await setUp(page, { ...release, version, date: "2026-12-29" });
+      await footer(page).getByRole("button").first().click();
+      const box = page.getByRole("dialog");
+      await box.getByRole("tab", { name: "Changelog" }).click();
+      const first = box.getByRole("tabpanel").locator("ol > li").first();
+      await expect(first).toContainText(`2026-12-29${mark}Only in English.`);
+      await expect(first.getByRole("link")).toHaveAttribute(
+        "href",
+        `https://github.com/dominik-skorka/gomoku-deploy/releases/tag/v${version}`,
+      );
+      await expect(box.getByText(mark, { exact: true })).toHaveCount(1);
+    });
+  });
+}
 
 test("about: the tabs by keyboard; every opening starts on the first one", async ({ page }) => {
   await serveChangelog(page);

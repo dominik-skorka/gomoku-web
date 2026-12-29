@@ -32,7 +32,7 @@ describe("the changelog", () => {
     ["an entry that is none", file(entry(), null)],
     ["a version that is none", file(entry({ version: "../x" }))],
     ["a version in development", file(entry({ version: "0.2.0-dev" }))],
-    ["a development version", file(entry({ version: "0.5.0-dev" }))],
+    ["a nightly version without its day", file(entry({ version: "0.5.0-nightly.1" }))],
     ["a date that is none", file(entry({ date: null }))],
     ["no changes", file(entry({ changes: undefined }))],
     ["an empty list of changes", file(entry({ changes: { en: [] } }))],
