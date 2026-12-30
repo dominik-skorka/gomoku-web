@@ -2,6 +2,29 @@
 
 What changes for users of the page, newest version first. A version has a section `## X.Y.Z - YYYY-MM-DD`, written by the pull request that releases it; its text becomes the text of the [GitHub Release](https://github.com/dominik-skorka/gomoku-web/releases). Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.0 - 2026-12-30
+
+New:
+
+- "About" has a second tab, "Changelog", with the changes of each version of the website, if the website serves the file `/config/changelog.json` ([#41](https://github.com/dominik-skorka/gomoku-web/pull/41)).
+- Before the first game a click or tap on the board opens "New game" ([#54](https://github.com/dominik-skorka/gomoku-web/pull/54)).
+- The footer shows the version of the whole website, with a link to its release. Without the website's manifest it shows the version and commit of the page ([#37](https://github.com/dominik-skorka/gomoku-web/pull/37), [#58](https://github.com/dominik-skorka/gomoku-web/pull/58)).
+
+Changed:
+
+- In "Difficulty levels" the parameters of the engine are folded into "Advanced", which also counts the changed ones ([#56](https://github.com/dominik-skorka/gomoku-web/pull/56)).
+- "Report a problem" opens a window of its own instead of "About" ([#58](https://github.com/dominik-skorka/gomoku-web/pull/58)).
+- The bar of a computer player shows "Computer" and the level, or only the level where there is no room for both. The algorithm and the server are in "Difficulty levels" ([#47](https://github.com/dominik-skorka/gomoku-web/pull/47)).
+- "Delete level" is red ([#58](https://github.com/dominik-skorka/gomoku-web/pull/58)).
+
+Fixed:
+
+- "New game" and "Resign the game?" open with the focus on their title, so Safari no longer draws a second frame around an option. Enter no longer resigns the game right after the question opens ([#43](https://github.com/dominik-skorka/gomoku-web/pull/43), [#45](https://github.com/dominik-skorka/gomoku-web/pull/45)).
+
+"About" also knows the nightly test versions of the website ([#49](https://github.com/dominik-skorka/gomoku-web/pull/49), [#52](https://github.com/dominik-skorka/gomoku-web/pull/52)).
+
+Internal: updates of two development packages, the daily check for known vulnerabilities, and documents ([#33](https://github.com/dominik-skorka/gomoku-web/pull/33), [#35](https://github.com/dominik-skorka/gomoku-web/pull/35), [#38](https://github.com/dominik-skorka/gomoku-web/pull/38), [#39](https://github.com/dominik-skorka/gomoku-web/pull/39), [#50](https://github.com/dominik-skorka/gomoku-web/pull/50)).
+
 ## 0.2.0 - 2026-12-26
 
 New:
