@@ -54,8 +54,10 @@ async function tap(page: Page, row: number, col: number) {
 const moveItems = (page: Page) =>
   page.getByRole("list", { name: "Moves" }).filter({ visible: true }).getByRole("listitem");
 
-/** The game status line for screen readers (the player bars show it visually). */
+/** The game status line for screen readers (the player bars and the result show it visually). */
 const status = (page: Page) => page.getByTestId("game-status");
+/** The visible result (each layout has its own place for it). */
+const result = (page: Page) => page.getByTestId("result").filter({ visible: true });
 const bar = (page: Page, colour: "black" | "white") => page.getByTestId(`player-${colour}`);
 const playerName = (page: Page, colour: "black" | "white") => bar(page, colour).getByTestId("player-name");
 
@@ -1426,6 +1428,7 @@ test.describe("the board does not move when the game ends (#128)", () => {
         const before = await layout(page);
         await tap(page, 7, 3 + i);
         await expect(bar(page, "white")).toContainText("Wins");
+        await expect(result(page)).toContainText("You won!");
         expect(await layout(page)).toEqual(before);
       } else {
         await tap(page, 7, 3 + i);
@@ -1450,6 +1453,7 @@ test.describe("the board does not move when the game ends (#128)", () => {
     const before = await layout(page);
     await tap(page, 7, 7);
     await expect(bar(page, "black")).toContainText("Wins");
+    await expect(result(page)).toContainText("You won!");
     expect(await layout(page)).toEqual(before);
   });
 
@@ -1462,6 +1466,7 @@ test.describe("the board does not move when the game ends (#128)", () => {
     await page.getByRole("button", { name: "Resign" }).filter({ visible: true }).click();
     await page.getByRole("dialog", { name: "Resign the game?" }).getByRole("button", { name: "Resign" }).click();
     await expect(bar(page, "black")).toContainText("Resigned");
+    await expect(result(page)).toContainText("You resigned — the computer wins");
     expect(await layout(page)).toEqual(before);
   });
 
@@ -1501,7 +1506,68 @@ test.describe("the board does not move when the game ends (#128)", () => {
     const before = await layout(page);
     await play(last);
     await expect(bar(page, "white")).toContainText("Draw");
+    await expect(result(page)).toContainText("Draw — the board is full");
     expect(await layout(page)).toEqual(before);
+  });
+});
+
+test("result: shown while the game is over, read out once, and gone after undo", async ({ page }) => {
+  await stubEngine(page, [
+    [0, 0],
+    [0, 1],
+    [0, 2],
+    [0, 3],
+  ]);
+  await startGame(page, "Human", "Computer");
+  for (let i = 0; i < 4; i++) {
+    await expect(moveItems(page)).toHaveCount(2 * i);
+    await tap(page, 7, 3 + i);
+  }
+  await expect(moveItems(page)).toHaveCount(8);
+  await expect(result(page)).toHaveCount(0);
+  await tap(page, 7, 7);
+  await expect(result(page)).toHaveText("You won!Game over");
+  await expect(result(page)).toBeInViewport({ ratio: 1 });
+  // It does not lie on the board.
+  const [box, board] = [await result(page).boundingBox(), await page.getByRole("application").boundingBox()];
+  if (!box || !board) throw new Error("result or board not visible");
+  expect(box.y + box.height <= board.y || box.y >= board.y + board.height).toBe(true);
+  // Screen readers find the sentence only in the one live region.
+  await expect(status(page)).toHaveAttribute("aria-live", "polite");
+  await expect(status(page)).toHaveText("You won!");
+  const tree = await page.locator("body").ariaSnapshot();
+  expect(tree.split("You won!")).toHaveLength(2);
+
+  // Looking back keeps it: the game is still over.
+  await page.keyboard.press("ArrowLeft");
+  await expect(result(page)).toBeVisible();
+  await page.keyboard.press("End");
+  await page.getByRole("button", { name: "Undo" }).filter({ visible: true }).click();
+  await expect(result(page)).toHaveCount(0);
+});
+
+test("result: between two humans a resignation names the winner", async ({ page }) => {
+  await stubEngine(page, [[0, 0]]);
+  await startGame(page, "Human", "Human");
+  await tap(page, 7, 7);
+  await page.getByRole("button", { name: "Resign" }).filter({ visible: true }).click();
+  await page.getByRole("dialog", { name: "Resign the game?" }).getByRole("button", { name: "Resign" }).click();
+  await expect(result(page)).toHaveText("Black winsGame over · White resigned");
+});
+
+test.describe("result: in Polish on a narrow phone", () => {
+  test.use({ locale: "pl-PL", viewport: { width: 320, height: 568 } });
+  test("the longest one fits", async ({ page }) => {
+    await stubEngine(page, [[0, 0]]);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Nowa gra" }).filter({ visible: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Graj" }).click();
+    await tap(page, 7, 7);
+    await page.getByRole("button", { name: "Poddaj się" }).filter({ visible: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Poddaj", exact: true }).click();
+    await expect(result(page)).toHaveText("Partia poddana — wygrywa komputerKoniec partii");
+    await expect(result(page)).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
 });
 
@@ -1766,6 +1832,7 @@ test("save and load: a finished game comes back step by step, without asking an 
   await expect(status(page)).toHaveText("Loaded game");
   expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(["Loaded game"]);
   await expect(bar(page, "black")).not.toContainText("Wins");
+  await expect(result(page)).toHaveCount(0);
   await expect(bar(page, "black")).toContainText("Human");
   await expect(playerName(page, "white")).toHaveText("Computer · Hard");
 
@@ -1779,6 +1846,7 @@ test("save and load: a finished game comes back step by step, without asking an 
   await expect(page.getByTestId("winning-stone")).toHaveCount(5);
   await expect(status(page)).toHaveText("Black wins");
   await expect(bar(page, "black")).toContainText("Wins");
+  await expect(result(page)).toHaveText("Black winsGame over");
 
   // Only looked at: nothing to play on, take back or save again.
   await expect(button(page, "Play on")).toHaveCount(0);

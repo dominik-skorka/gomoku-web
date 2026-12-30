@@ -61,3 +61,17 @@ export function statusText(state: GameState, engine: EngineStatus): string {
   if (engine.kind === "paused") return t.paused;
   return you !== null ? t.engineThinking : t.isThinking(colourName(side));
 }
+
+/**
+ * What the page shows once the game is over: the result, and below it that
+ * the game has ended.  Null while there is no result.
+ */
+export function resultText(state: GameState): { title: string; detail: string } | null {
+  const { outcome, replay, settings } = state;
+  if (outcome === null) return null;
+  const sentence = statusText(state, { kind: "idle" });
+  // With no "you" in the game the sentence names only who resigned.
+  if (outcome.kind === "resign" && (replay !== null || soleHuman(settings) === null))
+    return { title: t.wins(colourName(outcome.winner)), detail: `${t.gameOver} · ${sentence}` };
+  return { title: sentence, detail: t.gameOver };
+}

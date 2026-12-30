@@ -13,6 +13,7 @@ import { NewVersion } from "./components/NewVersion";
 import { PlayerBar } from "./components/PlayerBar";
 import { ReportDialog } from "./components/ReportDialog";
 import { ResignDialog } from "./components/ResignDialog";
+import { Result } from "./components/Result";
 import { SiteVersion } from "./components/SiteVersion";
 import { Button, Card, linkClass, NewTabIcon } from "./components/ui";
 import { COLORS, type DefragAction, kindAt } from "./defrag/defrag";
@@ -35,7 +36,7 @@ import { AUTHOR } from "./lib/about";
 import { config } from "./lib/config";
 import { downloadJson } from "./lib/download";
 import { t } from "./lib/i18n";
-import { loadProblemText, statusText } from "./lib/status";
+import { loadProblemText, resultText, statusText } from "./lib/status";
 import { useTheme } from "./lib/theme";
 
 const footerLink = `${linkClass} inline-flex min-h-6 items-center gap-1 hover:text-fg`;
@@ -184,6 +185,7 @@ export function App({ script }: { script: string }) {
   // A loaded game keeps its result for the last move.
   const barState = state.replay !== null && viewing ? { ...state, outcome: null } : state;
   const bar = { state: barState, engine, onRetry: retry, onChangePlayers: () => setDialog("playOn") };
+  const result = resultText(barState);
   const winLine = !viewing && state.outcome?.kind === "win" ? state.outcome.line : null;
 
   // A new game (or going on with a loaded one) returns to the live position;
@@ -314,7 +316,8 @@ export function App({ script }: { script: string }) {
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-4 sm:pt-6">
         <div className="flex items-baseline gap-3">
           <h1 className="text-2xl font-extrabold tracking-tight">Gomoku</h1>
-          <span className="hidden text-sm text-muted sm:inline">{t.tagline}</span>
+          {/* In the wide layout the result can need its place. */}
+          <span className={clsx("hidden text-sm text-muted sm:inline", result && "lg:hidden")}>{t.tagline}</span>
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -339,11 +342,13 @@ export function App({ script }: { script: string }) {
       </header>
 
       <main className="mx-auto grid w-full max-w-6xl flex-1 gap-4 px-4 py-4 sm:gap-6 sm:py-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <section className="flex min-w-0 flex-col items-center gap-3">
-          {/* What happens next, for screen readers; the player bars show it visually. */}
+        <section className="relative flex min-w-0 flex-col items-center gap-3">
+          {/* What happens next, for screen readers; the player bars and the result show it visually. */}
           <p className="sr-only" aria-live="polite" data-testid="game-status">
             {statusText(barState, engine)}
           </p>
+          {/* Wide layout: over the board's column, level with the header, where nothing else is. */}
+          {result && <Result {...result} className="absolute bottom-full mb-2 hidden lg:block" />}
           {/* Chess-style: White's bar above the board, Black's below, each with its clock. */}
           <div className="flex w-full max-w-[min(100%,calc(100dvh-17rem))] flex-col gap-2 lg:max-w-[min(100%,calc(100dvh-19rem))]">
             <PlayerBar {...bar} player={WHITE} />
@@ -368,6 +373,14 @@ export function App({ script }: { script: string }) {
           <div className="w-full lg:hidden">
             <MoveNav ply={shownPly} total={total} onGo={goTo} />
           </div>
+          {/* Below what may be under the finger when the game ends; if that is off the
+              screen, at its bottom edge. */}
+          {result && (
+            <Result
+              {...result}
+              className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 w-full lg:hidden"
+            />
+          )}
           <div className="w-full lg:hidden">
             <Controls {...controls} />
           </div>

@@ -11,6 +11,7 @@
   "youWon": "You won!",
   "youLost": "The computer won",
   "draw": "Draw — the board is full",
+  "gameOver": "Game over",
   "players": "Players",
   "human": "Human",
   "engineKind": "Computer",

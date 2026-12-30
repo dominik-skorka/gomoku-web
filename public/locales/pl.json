@@ -11,6 +11,7 @@
   "youWon": "Wygrana!",
   "youLost": "Wygrał komputer",
   "draw": "Remis — plansza pełna",
+  "gameOver": "Koniec partii",
   "players": "Gracze",
   "human": "Człowiek",
   "engineKind": "Komputer",
