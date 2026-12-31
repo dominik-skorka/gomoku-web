@@ -1901,6 +1901,14 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const loadNote = (page: Page, text: string | RegExp) =>
   page.getByRole("status").filter({ visible: true }).filter({ hasText: text });
 
+// Playwright cannot answer the dialogs of the File System Access API: these
+// tests see a browser without it, except the one that brings its own dialogs.
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => {
+    Object.assign(window, { showSaveFilePicker: undefined, showOpenFilePicker: undefined });
+  }),
+);
+
 /** Press Save game: the file's name and text. */
 async function saveGame(page: Page) {
   const download = page.waitForEvent("download");
@@ -2284,6 +2292,60 @@ test("load: not during a game, and it says so", async ({ page }) => {
   await expect(loadNote(page, "once the current one is over")).toHaveCount(0);
   await loadGame(page, await fixture("cli-python"));
   await expect(playerName(page, "black")).toHaveText("Computer · negamax,depth=2");
+});
+
+test("save and load: where the browser asks for a place, the game goes there and comes back", async ({ page }) => {
+  // The dialogs' answers: a real file, in the storage of the page's own origin.
+  await page.addInitScript(() => {
+    const asked: object[] = [];
+    const file = async (create: boolean) =>
+      (await navigator.storage.getDirectory()).getFileHandle("chosen.json", { create });
+    const cancel = () => Promise.reject(new DOMException("cancelled", "AbortError"));
+    Object.assign(window, {
+      asked,
+      cancelNext: true,
+      showSaveFilePicker: (options: object) => {
+        asked.push(options);
+        return (window as unknown as { cancelNext: boolean }).cancelNext ? cancel() : file(true);
+      },
+      showOpenFilePicker: async (options: object) => {
+        asked.push(options);
+        return (window as unknown as { cancelNext: boolean }).cancelNext ? cancel() : [await file(false)];
+      },
+    });
+  });
+  const answerNext = () => page.evaluate(() => Object.assign(window, { cancelNext: false }) && undefined);
+  const asked = () => page.evaluate(() => (window as unknown as { asked: { id: string }[] }).asked);
+  const others: string[] = [];
+  page.on("download", () => others.push("download"));
+  page.on("filechooser", () => others.push("file input"));
+
+  await startGame(page, "Human", "Human");
+  await tap(page, 7, 7);
+  await tap(page, 7, 8);
+  await button(page, "Save game").click();
+  await expect.poll(async () => (await asked()).length).toBe(1);
+  await answerNext();
+  await button(page, "Save game").click();
+  const saved = () =>
+    page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const file = await root.getFileHandle("chosen.json").catch(() => null);
+      return file ? (await file.getFile()).text() : "";
+    });
+  await expect.poll(saved).toContain('"format_version": 1');
+  const [, { id }] = (await asked()) as [unknown, { id: string }];
+
+  await page.reload();
+  await button(page, "Load game").click();
+  await expect.poll(async () => (await asked()).length).toBe(1);
+  await expect(moveItems(page)).toHaveCount(0);
+  await expect(loadNote(page, /./)).toHaveCount(0);
+  await answerNext();
+  await button(page, "Load game").click();
+  await expect(moveItems(page)).toHaveCount(2);
+  expect((await asked()).map((options) => options.id)).toEqual([id, id]);
+  expect(others).toEqual([]);
 });
 
 test("load: a bad file is explained and the game on screen stays", async ({ page }) => {

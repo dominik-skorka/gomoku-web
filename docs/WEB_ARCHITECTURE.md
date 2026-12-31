@@ -230,6 +230,16 @@ while none is being played, so loading never costs a game in progress.
 The file is untrusted: its size, structure, every move and the result are
 checked against the rules before the game on screen is replaced.
 
+Where the browser has the dialogs of the
+[File System Access API](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API)
+(Chrome and Edge, over HTTPS or on localhost), the player chooses the folder
+and the name, and loading opens in the folder used last: both dialogs have
+the same `id`, by which the browser, not the page, remembers it
+(`src/lib/gameFile.ts`).  Cancelling changes nothing.  Elsewhere (Firefox,
+Safari, plain HTTP), or if the browser refuses the dialog, a game is
+downloaded and loaded with a file input; it is also downloaded if the chosen
+file cannot be written.
+
 A file also says what played, because a level's name or its changes mean
 nothing once the engines have moved on.  Each reply to a move carries every
 setting it was played with and the server's build (`settings`, `engine`):

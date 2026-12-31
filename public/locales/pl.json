@@ -39,6 +39,7 @@
   "youResigned": "Partia poddana — wygrywa komputer",
   "saveGame": "Zapisz partię",
   "loadGame": "Wczytaj partię",
+  "gameFiles": "Partie gomoku",
   "playOn": "Graj dalej",
   "changePlayers": "Wybierz innego gracza",
   "errorFileRejected": "Serwer nie przyjmuje już ustawień tego silnika.",
