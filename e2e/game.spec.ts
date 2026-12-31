@@ -1627,8 +1627,10 @@ test("game over: a double click or a held Enter on Rematch does not play in the 
   await page.mouse.move(0, 0);
   const box = await rematch.boundingBox();
   if (!box) throw new Error("button not visible");
-  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+  const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  await page.mouse.click(...at);
   await expect(gameOver(page)).toBeHidden();
+  await page.mouse.click(...at, { clickCount: 2 });
   await expect(playerName(page, "black")).toHaveText("You");
   await page.waitForTimeout(600);
   await expect(moveItems(page)).toHaveCount(0);
