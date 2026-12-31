@@ -46,6 +46,10 @@ a language, put its texts into `public/locales/<code>.json` and an entry into
 "Add level" there makes a named copy of the level on view, to tune, rename or
 delete. "Export" turns the changes and the own levels into a `config.json`.
 
+In Chrome and Edge the player chooses where a game is saved, and loading opens in
+that folder. In browsers without these dialogs (Firefox, Safari), and over plain
+HTTP, a game is saved as a download.
+
 ## Two API servers
 
 The website uses the servers and levels of `config/config.json` in

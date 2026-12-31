@@ -39,6 +39,7 @@
   "youResigned": "You resigned — the computer wins",
   "saveGame": "Save game",
   "loadGame": "Load game",
+  "gameFiles": "Gomoku games",
   "playOn": "Play on",
   "changePlayers": "Choose another player",
   "errorFileRejected": "The server no longer accepts this engine's settings.",
@@ -179,7 +180,7 @@
     },
     "medium": {
       "label": "Medium",
-      "description": "Alpha-beta, depth 2"
+      "description": "Alpha-beta, one move ahead"
     },
     "hard": {
       "label": "Hard",
