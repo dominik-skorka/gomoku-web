@@ -1,6 +1,7 @@
 node_modules
 dist
 test-results
+junit
 playwright-report
 *.log
 .git
