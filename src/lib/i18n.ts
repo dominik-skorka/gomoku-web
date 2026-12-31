@@ -221,23 +221,30 @@ export async function loadLocale(fetcher: typeof fetch = fetch): Promise<void> {
 
 /**
  * Change the language of the running page and remember it; null follows the
- * browser again.  False if its texts could not be read: then nothing changes.
+ * browser again.  If its texts could not be read ("failed"), or something newer
+ * was asked for or this was given up ("superseded"), nothing changes.
  */
-export async function changeLanguage(choice: Lang | null, fetcher: typeof fetch = fetch): Promise<boolean> {
+export async function changeLanguage(
+  choice: Lang | null,
+  fetcher: typeof fetch = fetch,
+): Promise<"changed" | "failed" | "superseded"> {
   const turn = ++asked;
   const lang = choice ?? browserLanguage();
   try {
     const strings = await readStrings(lang, fetcher);
-    if (turn === asked) {
-      saveChoice(choice);
-      show(strings, { choice, lang });
-    }
-    return true;
+    if (turn !== asked) return "superseded";
+    saveChoice(choice);
+    show(strings, { choice, lang });
+    return "changed";
   } catch (err) {
     console.warn(`gomoku: locale ${lang} not loaded`, err);
-    // Something newer was asked for: that one reports for itself.
-    return turn !== asked;
+    return turn === asked ? "failed" : "superseded";
   }
+}
+
+/** Give up a change whose texts are still being read. */
+export function cancelChange() {
+  asked++;
 }
 
 function subscribe(listener: () => void) {

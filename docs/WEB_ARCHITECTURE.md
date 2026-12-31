@@ -289,7 +289,7 @@ page takes the first language of the browser that it has, else English.
 there and a file in `public/locales/`.  A change reads the file, replaces the
 texts and renders the page again without a reload, so a game, its clocks and a
 request to an engine go on.  If the file cannot be read, nothing changes and
-the menu says so.  For this a component reads `t` while it renders: a state
+the menu says so; closing the menu while the file is read gives the change up.  For this a component reads `t` while it renders: a state
 keeps the reason for a note, not its text.
 
 The API only receives what it always accepted: a `brain` name and

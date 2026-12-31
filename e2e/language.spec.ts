@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 test.beforeEach(({ page }) => page.route("**/api-rust/**", (route) => route.fulfill({ status: 502, body: "{}" })));
 
 const menuButton = (page: Page) => page.getByRole("button", { name: /^(Language|Język): / });
-const item = (page: Page, name: string | RegExp) => page.getByRole("menuitemradio", { name });
+const item = (page: Page, name: string | RegExp) => page.getByRole("menuitemradio", { name, exact: true });
 const button = (page: Page, name: string) => page.getByRole("button", { name }).filter({ visible: true }).first();
 
 async function choose(page: Page, name: string | RegExp) {
@@ -23,6 +23,14 @@ const texts = (page: Page) =>
     return [...all].filter((s) => /\p{L}{2}/u.test(s));
   });
 
+/** The texts that a change of language left as they were, without names, which are the same in both. */
+const unchanged = async (page: Page, before: string[]) =>
+  (await texts(page)).filter(
+    (text) =>
+      before.includes(text) &&
+      !/^(Gomoku|LinkedIn|Dominik Skórka|Changelog|OK|vs|Python:|Rust:|config\.json|\d.*)$/.test(text),
+  );
+
 test("language: the menu changes every text; the choice survives a reload; back to the browser's", async ({ page }) => {
   await page.goto("/");
   await expect(button(page, "New game")).toBeVisible();
@@ -36,13 +44,7 @@ test("language: the menu changes every text; the choice survives a reload; back 
   await expect(page.locator("html")).toHaveAttribute("lang", "pl");
   await expect(button(page, "Nowa gra")).toBeVisible();
   await expect(menuButton(page)).toBeFocused();
-  // The same in both languages: names, not sentences.
-  const same = (await texts(page)).filter((text) => english.includes(text));
-  expect(
-    same.filter(
-      (text) => !/^(Gomoku|LinkedIn|Dominik Skórka|Changelog|OK|vs|Python:|Rust:|config\.json|\d.*)$/.test(text),
-    ),
-  ).toEqual([]);
+  expect(await unchanged(page, english)).toEqual([]);
 
   await page.reload();
   await expect(button(page, "Nowa gra")).toBeVisible();
@@ -101,7 +103,7 @@ test("language: the menu by keyboard; it closes on Escape, Tab and a press elsew
   await page.keyboard.press("Tab");
   await expect(page.getByRole("menu")).toBeHidden();
   await menuButton(page).click();
-  await page.getByRole("heading", { name: "Gomoku" }).click();
+  await page.mouse.click(5, 5);
   await expect(page.getByRole("menu")).toBeHidden();
 
   await menuButton(page).focus();
@@ -123,6 +125,154 @@ test("language: texts that cannot be loaded change nothing, and the menu says so
   await page.unroute("**/locales/pl.json");
   await item(page, "Polski").click();
   await expect(button(page, "Nowa gra")).toBeVisible();
+});
+
+/** Starts a game of a human (Black) against the computer, and plays H8, A1. */
+async function startGame(page: Page) {
+  let col = 0;
+  await page.route("**/api/v1/move", (route) =>
+    route.fulfill({ json: { move: { row: 0, col: col++, position: "" }, brain: "stub", diagnostics: null } }),
+  );
+  await page.goto("/");
+  await button(page, "New game").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start" }).click();
+  await page.getByRole("application").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("stone")).toHaveCount(2);
+}
+
+test("language: the texts of a finished game change too", async ({ page }) => {
+  await startGame(page);
+  for (let stones = 4; stones <= 9; stones += 2) {
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("stone")).toHaveCount(stones);
+  }
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: "Show board" }).click();
+  const status = page.getByTestId("game-status");
+  const before = await status.textContent();
+  const english = await texts(page);
+  await choose(page, "Polski");
+  await expect(status).not.toHaveText(before ?? "");
+  expect(await unchanged(page, english)).toEqual([]);
+});
+
+test("language: a double click on a language does nothing to what lies under the menu", async ({ page }) => {
+  await startGame(page);
+  for (const [name, x] of [
+    ["Polski", 0.1],
+    ["English", 0.5],
+    ["Polski", 0.6],
+  ] as const) {
+    await menuButton(page).click();
+    const box = await item(page, name).boundingBox();
+    if (!box) throw new Error("item not visible");
+    const at = [box.x + x * box.width, box.y + box.height / 2] as const;
+    await page.mouse.click(...at);
+    await expect(page.getByRole("menu")).toBeHidden();
+    // Playwright presses twice here, so this is a triple click.
+    await page.mouse.click(...at, { clickCount: 2 });
+    await page.waitForTimeout(600);
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByTestId("stone")).toHaveCount(2);
+    await expect(page.getByTestId("menu-layer")).toHaveCount(0);
+  }
+});
+
+test("language: a press on the board, or an arrow key, only concerns the open menu", async ({ page }) => {
+  await startGame(page);
+  await menuButton(page).click();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByTestId("stone")).toHaveCount(2);
+  await expect(page.getByRole("menu")).toBeVisible();
+  const board = await page.getByRole("application").boundingBox();
+  if (!board) throw new Error("board not visible");
+  const at = [board.x + (3 / 16) * board.width, board.y + (13 / 16) * board.height] as const;
+  await page.mouse.click(...at);
+  await expect(page.getByRole("menu")).toBeHidden();
+  await page.waitForTimeout(200);
+  await expect(page.getByTestId("stone")).toHaveCount(2);
+  // The next one plays.
+  await page.mouse.click(...at);
+  await expect(page.getByTestId("stone")).toHaveCount(4);
+});
+
+test("language: closing the menu while the texts load gives the change up", async ({ page }) => {
+  await page.goto("/");
+  await expect(button(page, "New game")).toBeVisible();
+  let answer = () => {};
+  await page.route("**/locales/pl.json", async (route) => {
+    await new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await route.continue();
+  });
+  await menuButton(page).click();
+  const asked = page.waitForRequest("**/locales/pl.json");
+  await item(page, "Polski").click();
+  await asked;
+  await expect(page.getByRole("menu")).toHaveAttribute("aria-busy", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+  await page.getByRole("application").focus();
+  const answered = page.waitForResponse("**/locales/pl.json");
+  answer();
+  await answered;
+  await page.waitForTimeout(200);
+  await expect(page.getByRole("application")).toBeFocused();
+  await expect(button(page, "New game")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("gomoku.lang"))).toBeNull();
+});
+
+test("language: of two choices the last one counts, and its failure is shown", async ({ page }) => {
+  await page.goto("/");
+  await expect(button(page, "New game")).toBeVisible();
+  let answer = () => {};
+  await page.route("**/locales/en.json", async (route) => {
+    await new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await route.fulfill({ status: 503, body: "" });
+  });
+  await page.route("**/locales/pl.json", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await route.continue();
+  });
+  await menuButton(page).click();
+  const polish = page.waitForResponse("**/locales/pl.json");
+  await item(page, "Polski").click();
+  await item(page, "English").click();
+  await polish;
+  await page.waitForTimeout(200);
+  await expect(page.getByRole("menu")).toHaveAttribute("aria-busy", "true");
+  answer();
+  await expect(page.getByText("The texts could not be loaded. Try again.")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  // Opened again it does not show the old failure, however it is opened.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(page.getByText("The texts could not be loaded. Try again.")).toHaveCount(0);
+});
+
+test('language: "About" with its changelog, opened before the change, follows without a reload', async ({ page }) => {
+  const changes = { en: ["Faster moves."], pl: ["Szybsze ruchy."] };
+  await page.route("**/config/changelog.json", (route) =>
+    route.fulfill({ json: { versions: [{ version: "0.6.0", date: "2027-01-10", changes }] } }),
+  );
+  await page.goto("/");
+  const changelog = async (title: string) => {
+    await page.getByRole("contentinfo").getByRole("button", { name: title, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: title });
+    await dialog.getByRole("tab", { name: "Changelog" }).click();
+    return dialog.getByRole("tabpanel", { name: "Changelog" });
+  };
+  await expect(await changelog("About")).toContainText("Faster moves.");
+  await page.keyboard.press("Escape");
+  await choose(page, "Polski");
+  await expect(await changelog("O stronie")).toContainText("Szybsze ruchy.");
 });
 
 test.describe("language: on a narrow phone", () => {

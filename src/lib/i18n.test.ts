@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../public/locales/en.json";
 import pl from "../../public/locales/pl.json";
-import { browserLanguage, changeLanguage, compile, currentLanguage, fill, LANGUAGES, loadLocale, t } from "./i18n";
+import {
+  browserLanguage,
+  cancelChange,
+  changeLanguage,
+  compile,
+  currentLanguage,
+  fill,
+  LANGUAGES,
+  loadLocale,
+  t,
+} from "./i18n";
 
 const TEXTS: Record<string, unknown> = { en, pl };
 /** Serves the locale files of the repository. */
@@ -100,7 +110,7 @@ describe("language", () => {
   it("changes the texts, remembers the choice, and forgets it again", async () => {
     browser("pl-PL");
     await loadLocale(files);
-    expect(await changeLanguage("en", files)).toBe(true);
+    expect(await changeLanguage("en", files)).toBe("changed");
     expect(t.newGame).toBe(en.newGame);
     expect(document.documentElement.lang).toBe("en");
     await loadLocale(files);
@@ -116,7 +126,7 @@ describe("language", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("blocked");
     });
-    expect(await changeLanguage("pl", files)).toBe(true);
+    expect(await changeLanguage("pl", files)).toBe("changed");
     expect(t.newGame).toBe(pl.newGame);
   });
 
@@ -124,7 +134,7 @@ describe("language", () => {
     browser("en");
     await loadLocale(files);
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(await changeLanguage("pl", failing)).toBe(false);
+    expect(await changeLanguage("pl", failing)).toBe("failed");
     expect(t.newGame).toBe(en.newGame);
     expect(currentLanguage()).toEqual({ choice: null, lang: "en" });
     expect(localStorage.getItem("gomoku.lang")).toBeNull();
@@ -143,9 +153,19 @@ describe("language", () => {
     const first = changeLanguage("pl", slow);
     await changeLanguage("en", files);
     release();
-    await first;
+    expect(await first).toBe("superseded");
     expect(currentLanguage()).toEqual({ choice: "en", lang: "en" });
     expect(t.newGame).toBe(en.newGame);
     expect(localStorage.getItem("gomoku.lang")).toBe("en");
+  });
+
+  it("changes nothing after the change was given up", async () => {
+    browser("en");
+    await loadLocale(files);
+    const change = changeLanguage("pl", files);
+    cancelChange();
+    expect(await change).toBe("superseded");
+    expect(currentLanguage()).toEqual({ choice: null, lang: "en" });
+    expect(localStorage.getItem("gomoku.lang")).toBeNull();
   });
 });
