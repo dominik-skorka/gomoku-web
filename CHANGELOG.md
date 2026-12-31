@@ -2,6 +2,25 @@
 
 What changes for users of the page, newest version first. A version has a section `## X.Y.Z - YYYY-MM-DD`, written by the pull request that releases it; its text becomes the text of the [GitHub Release](https://github.com/dominik-skorka/gomoku-web/releases). Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.5.0 - 2026-12-31
+
+New:
+
+- "Save game" asks for the folder and the name of the file, and "Load game" opens in the folder that was used last. This needs Chrome or Edge, and HTTPS or localhost; elsewhere, as in Safari and Firefox, the game is downloaded as before ([#78](https://github.com/dominik-skorka/gomoku-web/pull/78)).
+
+Changed:
+
+- "Medium" in the page's default configuration is easier: it looks one move ahead instead of two. Its hint in "New game" says so. A website with a `config.json` of its own keeps its levels ([#85](https://github.com/dominik-skorka/gomoku-web/pull/85)).
+
+Fixed:
+
+- Buttons and options under the mouse are highlighted, also in dialogs and in the list of moves ([#75](https://github.com/dominik-skorka/gomoku-web/pull/75)).
+- With the theme "System" on a dark device the clock that does not run, the error texts and the red buttons have the colours of "Dark" ([#77](https://github.com/dominik-skorka/gomoku-web/pull/77)).
+
+"About" also knows the snapshot versions of the website, which are made for tests ([#68](https://github.com/dominik-skorka/gomoku-web/pull/68)).
+
+Internal: an update of pnpm because of a known vulnerability ([#83](https://github.com/dominik-skorka/gomoku-web/pull/83)).
+
 ## 0.4.0 - 2026-12-31
 
 New:
