@@ -3,7 +3,17 @@
 
 /* Too low for a dialog whose title and buttons stay in place. */
 @custom-variant low (@media (height < 30rem));
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* When the dark tokens below apply: chosen, or that of the system unless light is chosen. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
 
 /* Design tokens.  Light by default, dark via the OS or an explicit choice. */
 :root {

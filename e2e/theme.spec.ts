@@ -1,0 +1,48 @@
+import { expect, type Page, test } from "@playwright/test";
+
+test.beforeEach(({ page }) => page.route("**/api*/v1/**", (route) => route.fulfill({ status: 502, body: "{}" })));
+
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).filter({ visible: true });
+
+/** Colours that a component sets with `dark:`, not with a colour token, and the page's own background. */
+async function colours(page: Page, system: "light" | "dark", choice: "system" | "light" | "dark") {
+  await page.emulateMedia({ colorScheme: system });
+  // Before the page reads it, on this and every later load: of several scripts the last one wins.
+  await page.addInitScript((c) => {
+    if (c === "system") localStorage.removeItem("gomoku.theme");
+    else localStorage.setItem("gomoku.theme", c);
+  }, choice);
+  await page.goto("/");
+  // An error text: the texts of the other language cannot be loaded.
+  await page.route("**/locales/pl.json", (route) => route.fulfill({ status: 503, body: "" }));
+  await button(page, /^Language: /).click();
+  await page.getByRole("menuitemradio", { name: "Polski" }).click();
+  const error = await page
+    .getByText("The texts could not be loaded. Try again.")
+    .evaluate((e) => getComputedStyle(e).color);
+  await page.keyboard.press("Escape");
+  await button(page, "New game").first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start" }).click();
+  const clock = await page
+    .getByTestId("player-white")
+    .getByRole("timer")
+    .evaluate((e) => getComputedStyle(e).backgroundColor);
+  await button(page, "Resign").click();
+  const resign = await page
+    .getByRole("dialog")
+    .locator("span.rounded-full")
+    .first()
+    .evaluate((e) => getComputedStyle(e).backgroundColor);
+  const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  return { error, clock, resign, background };
+}
+
+test('theme: "System" looks like the theme of the system, a choice wins over it', async ({ page }) => {
+  const dark = await colours(page, "light", "dark");
+  const light = await colours(page, "light", "light");
+  for (const part of ["error", "clock", "resign", "background"] as const) expect(dark[part]).not.toBe(light[part]);
+  expect(await colours(page, "dark", "system")).toEqual(dark);
+  expect(await colours(page, "dark", "dark")).toEqual(dark);
+  expect(await colours(page, "light", "system")).toEqual(light);
+  expect(await colours(page, "dark", "light")).toEqual(light);
+});
