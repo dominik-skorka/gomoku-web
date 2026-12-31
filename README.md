@@ -30,7 +30,7 @@ pnpm build        # static files in dist/
 | `src/game/`                 | Rules, game state reducer, engine loop, difficulty levels, game files (`recording.ts`) |
 | `src/lib/`                  | Runtime config (`config.ts`), texts (`i18n.ts`), status line, theme                    |
 | `public/config/config.json` | API server(s), difficulty levels, `idleDefragSeconds` (0 = off), read at start-up      |
-| `public/locales/*.json`     | UI texts per language, read at start-up                                                |
+| `public/locales/*.json`     | UI texts per language, read at start-up and when the player changes the language       |
 | `src/api/`                  | Typed API client; `schema.d.ts` is generated (`pnpm gen:api`)                          |
 | `src/components/`           | Board (SVG), dialogs, panels                                                           |
 | `src/defrag/`               | Idle "disk defragmenter" easter egg on the start screen: simulation and its timers     |
@@ -39,7 +39,10 @@ pnpm build        # static files in dist/
 `public/config/config.json` and `public/locales/*.json` are served with the
 page and read when it starts, so a deployment can change them without a
 rebuild (Docker: mount other files over them, see [Docker](#docker)). The copies in the bundle
-are the fallback. Levels can also be tuned per browser from the gear icon, and
+are the fallback. The menu with the globe chooses the language and remembers it
+in the browser; without a choice the page follows the browser's language. To add
+a language, put its texts into `public/locales/<code>.json` and an entry into
+`LANGUAGES` in `src/lib/i18n.ts`. Levels can also be tuned per browser from the gear icon, and
 "Add level" there makes a named copy of the level on view, to tune, rename or
 delete. "Export" turns the changes and the own levels into a `config.json`.
 

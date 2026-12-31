@@ -4,7 +4,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 
 import { AUTHOR, aboutText, type Row, releaseUrl, versionText } from "../lib/about";
 import { readChangelog, type VersionChanges } from "../lib/changelog";
 import { apiServers } from "../lib/config";
-import { t } from "../lib/i18n";
+import { currentLanguage, t } from "../lib/i18n";
 import { stateText, useVersions } from "../lib/useVersions";
 import { Button, linkClass, NewTabIcon } from "./ui";
 
@@ -128,7 +128,7 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
   const servers = apiServers();
   const { manifest, rows, complete } = useVersions(open);
   const changelogQuery = useQuery({
-    queryKey: ["about", "changelog"],
+    queryKey: ["about", "changelog", currentLanguage().lang],
     queryFn: () => readChangelog(),
     enabled: open,
     gcTime: 0,

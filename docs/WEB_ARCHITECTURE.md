@@ -282,6 +282,16 @@ reads at start-up:
 | `public/config/config.json` | `/config/config.json` | `apiBase` or `apis[]` (ADR-8), `defaultLevel`, `levels[]`: `id`, `label`, `api`, `brain`, `overrides`, `typicalSeconds` (`label`, `api`, `overrides` and `typicalSeconds` are optional) |
 | `public/locales/en.json`, `pl.json` | `/locales/<lang>.json` | All UI texts; level names under `levels.<id>`, for levels without a `label` |
 
+**Language.** The menu with the globe chooses the language; the choice is kept
+in the browser (`gomoku.lang`).  Without one, or after "As in the browser", the
+page takes the first language of the browser that it has, else English.
+`LANGUAGES` in `src/lib/i18n.ts` lists the languages; a new one is an entry
+there and a file in `public/locales/`.  A change reads the file, replaces the
+texts and renders the page again without a reload, so a game, its clocks and a
+request to an engine go on.  If the file cannot be read, nothing changes and
+the menu says so.  For this a component reads `t` while it renders: a state
+keeps the reason for a note, not its text.
+
 The API only receives what it always accepted: a `brain` name and
 `brain_overrides`.  The level editor (gear icon) builds its form from the
 engines' settings schemas (`GET /v1/brains`), so a new engine parameter
@@ -308,7 +318,7 @@ their schema defaults).  A group back at the server's values is no
 longer overridden.
 
 **Why.** The engine and its API serve any client; client concepts (levels,
-their names in two languages) would make them specific to this one.
+their names in several languages) would make them specific to this one.
 Reading the files at run time means changing a level or a text needs an
 edit and a browser refresh, not a rebuild.
 

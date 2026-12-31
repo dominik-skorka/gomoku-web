@@ -1,11 +1,16 @@
+import { useSyncExternalStore } from "react";
 import en from "../../public/locales/en.json";
 
 /**
  * UI strings.  They live in `public/locales/<lang>.json`, served next to the
- * page and read at start-up (`loadLocale`), so texts can change without a
- * rebuild.  The language follows the browser (Polish or English).  English,
- * bundled at build time, fills any key a locale file lacks, so a partial
- * translation never shows a blank.
+ * page and read at start-up (`loadLocale`) and when the player changes the
+ * language (`changeLanguage`), so texts can change without a rebuild.  Without
+ * a choice the language follows the browser.  English, bundled at build time,
+ * fills any key a locale file lacks, so a partial translation never shows a
+ * blank.
+ *
+ * Read `t` while rendering or in an event, never into a constant or a state:
+ * that text would stay in the old language.
  *
  * `{name}` placeholders become functions: `"{side} to move"` is called as
  * `t.toMove(side)`.
@@ -72,7 +77,16 @@ export interface Strings
   level(id: string): LevelText;
 }
 
-export type Lang = "en" | "pl";
+/**
+ * The languages of the page, by their own names, in the order of the menu.
+ * To add one: an entry here and its texts in `public/locales/<code>.json`.
+ */
+export const LANGUAGES = [
+  { code: "en", name: "English" },
+  { code: "pl", name: "Polski" },
+] as const;
+
+export type Lang = (typeof LANGUAGES)[number]["code"];
 
 export function fill(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
@@ -130,21 +144,111 @@ export function compile(messages: Messages): Strings {
   };
 }
 
-export const locale: Lang =
-  typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("pl") ? "pl" : "en";
+/** The first language of the browser that the page has, else English. */
+export function browserLanguage(wanted: readonly string[] = navigator.languages ?? [navigator.language]): Lang {
+  for (const tag of wanted) {
+    const code = tag.toLowerCase().split("-")[0];
+    const known = LANGUAGES.find((l) => l.code === code);
+    if (known) return known.code;
+  }
+  return "en";
+}
+
+const KEY = "gomoku.lang";
+
+/** The language that the player chose, or null: then the browser decides. */
+function savedChoice(): Lang | null {
+  try {
+    const saved = localStorage.getItem(KEY);
+    return LANGUAGES.find((l) => l.code === saved)?.code ?? null;
+  } catch {
+    // storage blocked
+    return null;
+  }
+}
+
+function saveChoice(choice: Lang | null) {
+  try {
+    if (choice === null) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, choice);
+  } catch {
+    // Storage blocked: the choice lasts for this page only.
+  }
+}
+
+export interface Language {
+  /** Null: as in the browser. */
+  readonly choice: Lang | null;
+  /** The language of the texts. */
+  readonly lang: Lang;
+}
 
 /** The current strings.  English until `loadLocale` has run. */
 export let t: Strings = compile(en);
 
-/** Read `locales/<lang>.json`; on any failure keep the bundled English. */
-export async function loadLocale(lang: Lang = locale, fetcher: typeof fetch = fetch): Promise<void> {
-  try {
-    const response = await fetcher(`/locales/${lang}.json`, { cache: "no-cache" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    t = compile(withFallback(await response.json()));
-  } catch (err) {
-    console.warn(`gomoku: locale ${lang} not loaded, using English`, err);
-    t = compile(en);
-  }
-  document.documentElement.lang = lang;
+let language: Language = { choice: null, lang: "en" };
+const listeners = new Set<() => void>();
+/** Counts the changes asked for: only the last one counts. */
+let asked = 0;
+
+export const currentLanguage = () => language;
+
+function show(strings: Strings, next: Language) {
+  t = strings;
+  language = next;
+  document.documentElement.lang = next.lang;
+  for (const listener of listeners) listener();
 }
+
+async function readStrings(lang: Lang, fetcher: typeof fetch): Promise<Strings> {
+  const response = await fetcher(`/locales/${lang}.json`, { cache: "no-cache" });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return compile(withFallback(await response.json()));
+}
+
+/** At start-up: read the texts of the chosen language; on any failure keep the bundled English. */
+export async function loadLocale(fetcher: typeof fetch = fetch): Promise<void> {
+  const choice = savedChoice();
+  const next = { choice, lang: choice ?? browserLanguage() };
+  let strings = compile(en);
+  try {
+    strings = await readStrings(next.lang, fetcher);
+  } catch (err) {
+    console.warn(`gomoku: locale ${next.lang} not loaded, using English`, err);
+  }
+  show(strings, next);
+}
+
+/**
+ * Change the language of the running page and remember it; null follows the
+ * browser again.  False if its texts could not be read: then nothing changes.
+ */
+export async function changeLanguage(choice: Lang | null, fetcher: typeof fetch = fetch): Promise<boolean> {
+  const turn = ++asked;
+  const lang = choice ?? browserLanguage();
+  try {
+    const strings = await readStrings(lang, fetcher);
+    if (turn === asked) {
+      saveChoice(choice);
+      show(strings, { choice, lang });
+    }
+    return true;
+  } catch (err) {
+    console.warn(`gomoku: locale ${lang} not loaded`, err);
+    // Something newer was asked for: that one reports for itself.
+    return turn !== asked;
+  }
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * The language, for the component at the top of the page: when it changes, the
+ * whole page renders again and reads the new `t`, and no state is lost.
+ */
+export const useLanguage = () => useSyncExternalStore(subscribe, currentLanguage);

@@ -5,6 +5,7 @@ import { AboutDialog } from "./components/AboutDialog";
 import { Board, type PaintedStone } from "./components/Board";
 import { Controls } from "./components/Controls";
 import { DefragPanel } from "./components/DefragPanel";
+import { LanguageMenu } from "./components/LanguageMenu";
 import { LevelSettingsDialog } from "./components/LevelSettingsDialog";
 import { MoveList } from "./components/MoveList";
 import { FIRST, MoveNav } from "./components/MoveNav";
@@ -19,7 +20,7 @@ import { Button, Card, DOUBLE_CLICK_MS, linkClass, NewTabIcon } from "./componen
 import { COLORS, type DefragAction, kindAt } from "./defrag/defrag";
 import { useDefrag, useIdle } from "./defrag/useDefrag";
 import { levelById, serverOf } from "./game/levels";
-import { readRecording, recordingName, toRecording } from "./game/recording";
+import { type LoadProblem, readRecording, recordingName, toRecording } from "./game/recording";
 import { BLACK, type Cell, WHITE } from "./game/rules";
 import {
   canResign,
@@ -35,7 +36,7 @@ import { useGame } from "./game/useGame";
 import { AUTHOR } from "./lib/about";
 import { config } from "./lib/config";
 import { downloadJson } from "./lib/download";
-import { t } from "./lib/i18n";
+import { t, useLanguage } from "./lib/i18n";
 import { loadProblemText, statusText } from "./lib/status";
 import { useTheme } from "./lib/theme";
 
@@ -114,6 +115,7 @@ function focusNewGame() {
 
 /** `script`: the path of the script that runs this page (see `NewVersion`). */
 export function App({ script }: { script: string }) {
+  useLanguage();
   const [initial] = useState(loadSettings);
   const {
     state,
@@ -146,7 +148,7 @@ export function App({ script }: { script: string }) {
   // What New game offers: the last game started there, not one loaded since.
   const [chosen, setChosen] = useState(initial);
   const fileInput = useRef<HTMLInputElement>(null);
-  const [loadNote, setLoadNote] = useState<string | null>(null);
+  const [loadNote, setLoadNote] = useState<LoadProblem | "busy" | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [about, setAbout] = useState<"about" | "report" | null>(null);
   const [hint, setHint] = useState<Cell | null>(null);
@@ -292,7 +294,7 @@ export function App({ script }: { script: string }) {
     async (file: File) => {
       const read = await readRecording(file);
       if ("problem" in read) {
-        setLoadNote(loadProblemText(read.problem));
+        setLoadNote(read.problem);
         return;
       }
       setLoadNote(null);
@@ -336,9 +338,9 @@ export function App({ script }: { script: string }) {
     onStep: step,
     onSpeed: setSpeed,
     onSave: () => downloadJson(recordingName(state.startedAt), toRecording(state)),
-    onLoad: () => (playing ? setLoadNote(t.loadBusy) : fileInput.current?.click()),
+    onLoad: () => (playing ? setLoadNote("busy") : fileInput.current?.click()),
     onPlayOn: () => setDialog("playOn"),
-    loadNote,
+    loadNote: loadNote === "busy" ? t.loadBusy : loadNote && loadProblemText(loadNote),
   };
   const themeLabel = { system: t.themeSystem, light: t.themeLight, dark: t.themeDark }[choice];
 
@@ -349,7 +351,8 @@ export function App({ script }: { script: string }) {
           <h1 className="text-2xl font-extrabold tracking-tight">Gomoku</h1>
           <span className="hidden text-sm text-muted sm:inline">{t.tagline}</span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="relative flex items-center gap-1">
+          <LanguageMenu />
           <Button
             variant="ghost"
             icon

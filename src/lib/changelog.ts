@@ -1,5 +1,5 @@
 import { isPublished, isRecord, readConfigFile } from "./about";
-import { type Lang, locale } from "./i18n";
+import { currentLanguage, type Lang } from "./i18n";
 
 /**
  * What changed in each version of the website, `/config/changelog.json`.  The
@@ -17,7 +17,7 @@ const isTexts = (v: unknown): v is string[] =>
   Array.isArray(v) && v.length > 0 && v.every((text) => typeof text === "string" && text.trim() !== "");
 
 /** The versions, newest first as in the file, or null if it is not one that this page can read. */
-export function parseChangelog(raw: unknown, lang: Lang = locale): readonly VersionChanges[] | null {
+export function parseChangelog(raw: unknown, lang: Lang = currentLanguage().lang): readonly VersionChanges[] | null {
   if (!isRecord(raw) || !Array.isArray(raw.versions) || raw.versions.length === 0) return null;
   const versions: VersionChanges[] = [];
   for (const entry of raw.versions as unknown[]) {
