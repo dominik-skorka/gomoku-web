@@ -1,0 +1,20 @@
+{
+  "status": 200,
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": {
+    "move": {
+      "row": 4,
+      "col": 4,
+      "position": "E5"
+    },
+    "brain": "random",
+    "settings": {},
+    "engine": {
+      "name": "gomoku-rs",
+      "version": "0.2.1",
+      "revision": "unknown"
+    }
+  }
+}

@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 /** The main script of the page the dev server serves: this page's own build. */
 const OWN = "/src/main.tsx";
 
-test.beforeEach(({ page }) => page.route("**/api-rust/**", (route) => route.fulfill({ status: 502, body: "{}" })));
+test.beforeEach(({ page }) => page.route("/v1/**", (route) => route.fulfill({ status: 502, body: "{}" })));
 
 /** `/version.json` answers with `server.reply`; counts the requests. */
 async function stubVersion(page: Page, reply: object | null) {
@@ -92,8 +92,8 @@ test("new version: no notice when the server does not say", async ({ page }) => 
 });
 
 test("new version: during a game it says what is lost, and the board stays where it is", async ({ page }) => {
-  await page.route("**/api/v1/move", (route) =>
-    route.fulfill({ json: { move: { row: 7, col: 7, position: "" }, brain: "stub", diagnostics: null } }),
+  await page.route("/v1/move", (route) =>
+    route.fulfill({ json: { move: { row: 7, col: 7, position: "" }, brain: "stub" } }),
   );
   const server = await stubVersion(page, build(OWN));
   await page.goto("/");

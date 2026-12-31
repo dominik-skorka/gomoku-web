@@ -44,7 +44,7 @@ export type LoadProblem =
 const position = ({ row, col }: Cell) => ({ row, col, position: positionLabel({ row, col }) });
 
 /** The engine of `level`, with what its server says it played with (null: nothing). */
-export function enginePlayer(level: Level, played: EngineMove["played"]): RecordedPlayer {
+export function enginePlayer(level: Level, played: EngineMove["played"] | null): RecordedPlayer {
   const server = serverOf(level).label;
   return {
     kind: "engine",

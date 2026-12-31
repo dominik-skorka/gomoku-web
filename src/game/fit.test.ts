@@ -1,11 +1,23 @@
 import createClient from "openapi-fetch";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import settingsRefused from "../api/fixtures/settings-refused.json";
+import unknownBrain from "../api/fixtures/unknown-brain.json";
 import { checkEngine } from "./fit";
 import type { RecordedPlayer } from "./state";
 
 // The page's paths are relative and its clients keep the `fetch` they start with: neither works here.
-vi.mock("../api/client", () => ({
+vi.mock("../api/client", async (original) => ({
+  ...(await original<typeof import("../api/client")>()),
   apiClient: (base: string) => createClient({ baseUrl: `http://page.test${base}`, fetch: (r) => fetch(r) }),
+}));
+
+// Two servers, although the shipped configuration has one.
+vi.mock("../lib/config", async (original) => ({
+  ...(await original<typeof import("../lib/config")>()),
+  apiServers: () => [
+    { id: "python", label: "Python", base: "/" },
+    { id: "rust", label: "Rust", base: "/two" },
+  ],
 }));
 
 const COMMIT = "07fdc5be39e2855f9e8bc548c0b9f59c07e18624";
@@ -31,14 +43,15 @@ interface Server {
 const has = (engine: unknown, s: unknown = settings): Reply => ({
   json: { name: "threat", type: "threat", settings: s, engine },
 });
-const missing: Reply = { status: 404, json: { detail: { error: "unknown_brain" } } };
+/** As the server says it; the fixtures are its real replies. */
+const missing: Reply = { status: unknownBrain.status, json: unknownBrain.body };
 
-/** Answers for `/api` (Python) and `/api-rust` (Rust), the servers of config.json; returns what was checked. */
+/** Answers for `/` (Python) and `/two` (Rust); returns what was checked. */
 function serve(python: Server, rust: Server = { has: missing }) {
   const checked: { url: string; overrides: unknown }[] = [];
   vi.stubGlobal("fetch", async (request: Request) => {
     const url = new URL(request.url);
-    const server = url.pathname.startsWith("/api-rust/") ? rust : python;
+    const server = url.pathname.startsWith("/two/") ? rust : python;
     if (request.method === "POST")
       checked.push({ url: url.pathname, overrides: (await request.json()).brain_overrides });
     const reply = request.method === "POST" ? (server.check ?? "down") : server.has;
@@ -62,7 +75,7 @@ describe("an engine of a file", () => {
       added: [],
       limited: [],
     });
-    expect(checked).toEqual([{ url: "/api/v1/brains/threat/settings", overrides: settings }]);
+    expect(checked).toEqual([{ url: "/v1/brains/threat/settings", overrides: settings }]);
   });
 
   it.each([
@@ -105,12 +118,11 @@ describe("an engine of a file", () => {
   });
 
   it("does not fit when a setting is gone or not allowed, and names it", async () => {
-    const detail = {
-      error: "invalid_brain_overrides",
-      message: "",
-      fields: ["depth", "threats.own.fours", "constructor"],
-    };
-    serve({ has: has(build()), check: { status: 422, json: { detail } } });
+    const { status, body } = settingsRefused;
+    serve({ has: has(build()), check: { status, json: body } });
+    expect(await checkEngine(player)).toEqual({ kind: "refused", settings: [{ path: "depth", value: 5 }] });
+    const fields = ["depth", "threats.own.fours", "constructor"];
+    serve({ has: has(build()), check: { status, json: { ...body, fields } } });
     expect(await checkEngine(player)).toEqual({
       kind: "refused",
       settings: [
@@ -119,7 +131,7 @@ describe("an engine of a file", () => {
         { path: "constructor", value: undefined },
       ],
     });
-    serve({ has: has(build()), check: { status: 422, json: { detail: "no list" } } });
+    serve({ has: has(build()), check: { status, json: { ...body, fields: "no list" } } });
     expect(await checkEngine(player)).toEqual({ kind: "refused", settings: [] });
   });
 
@@ -141,8 +153,8 @@ describe("an engine of a file", () => {
   it.each<[string, Server]>([
     ["is down", { has: "down" }],
     ["fails", { has: { status: 502 } }],
-    ["names no engine", { has: has(undefined) }],
-    ["is too old to check", { has: has(build()), check: { status: 405, json: { detail: "Method Not Allowed" } } }],
+    ["is not there, says a proxy", { has: { status: 404 } }],
+    ["refuses something else", { has: has(build()), check: { status: 422, json: { code: "invalid_body" } } }],
     ["goes down before the check", { has: has(build()), check: "down" }],
     ["limits requests", { has: has(build()), check: { status: 429 } }],
   ])("cannot be checked when its server %s", async (_, server) => {
@@ -168,7 +180,7 @@ describe("an engine of a file", () => {
       serve({ has: python, check: python });
       const answer = globalThis.fetch;
       vi.stubGlobal("fetch", (request: Request) =>
-        request.url.includes("/api-rust/")
+        request.url.includes("/two/")
           ? new Promise((_, reject) => request.signal.addEventListener("abort", () => reject(request.signal.reason)))
           : answer(request),
       );
@@ -189,7 +201,7 @@ describe("an engine of a file", () => {
     const methods: string[] = [];
     vi.stubGlobal("fetch", (request: Request) => {
       methods.push(request.method);
-      return request.url.includes("/api-rust/")
+      return request.url.includes("/two/")
         ? new Promise((_, reject) => request.signal.addEventListener("abort", () => reject(request.signal.reason)))
         : answer(request);
     });

@@ -20,9 +20,9 @@ interface Server {
   hold?: Promise<void>;
 }
 
-/** A server that says what it is. */
+/** A server that says what it is, at `path` before the version. */
 async function stubServer(page: Page, path: string, name: string, running: Server) {
-  await page.route(`**${path}/v1/brains**`, async (route) => {
+  await page.route(new RegExp(`^http://[^/]+${path}/v1/brains`), async (route) => {
     await running.hold;
     if (running.revision === null) return route.fulfill({ status: 502, body: "" });
     const engine = { name, version: running.version ?? "0.0.9", revision: running.revision };
@@ -34,10 +34,19 @@ async function stubServer(page: Page, path: string, name: string, running: Serve
   });
 }
 
-async function setUp(page: Page, manifest: object | null = release) {
+/** Two servers, although the shipped configuration has one. */
+async function setUp(page: Page, manifest: object | null = release, rustLabel = "Rust") {
+  await page.route("**/config/config.json", async (route) => {
+    const config = await (await route.fetch()).json();
+    config.apis = [
+      { id: "python", label: "Python", base: "/" },
+      { id: "rust", label: rustLabel, base: "/two" },
+    ];
+    await route.fulfill({ json: config });
+  });
   const rust: Server = { revision: RUST };
-  await stubServer(page, "/api", "gomoku", { revision: PYTHON });
-  await stubServer(page, "/api-rust", "gomoku-rs", rust);
+  await stubServer(page, "", "gomoku", { revision: PYTHON });
+  await stubServer(page, "/two", "gomoku-rs", rust);
   await page.route("**/config/release.json", (route) =>
     manifest ? route.fulfill({ json: manifest }) : route.fulfill({ body: "<!doctype html>", contentType: "text/html" }),
   );
@@ -164,13 +173,8 @@ test("about: without a clipboard the text can be copied by hand", async ({ page 
 
 test("about: long names and versions do not make it scroll sideways", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.route("**/config/config.json", async (route) => {
-    const config = await (await route.fetch()).json();
-    config.apis[1].label = "x".repeat(48);
-    await route.fulfill({ json: config });
-  });
-  await setUp(page, null);
-  await stubServer(page, "/api", "gomoku", { revision: PYTHON, version: `1.0.0+${"9".repeat(48)}` });
+  await setUp(page, null, "x".repeat(48));
+  await stubServer(page, "", "gomoku", { revision: PYTHON, version: `1.0.0+${"9".repeat(48)}` });
   await opener(page).click();
   await expect(row(page, "x".repeat(48))).toContainText("222222222222");
   await expect(row(page, "Python server")).toContainText("9".repeat(48));

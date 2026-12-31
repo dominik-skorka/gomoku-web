@@ -4,14 +4,14 @@
 
 - Default branch: `main`. Do not rename it.
 - Dominik's laptop: Ubuntu LTS, bash-compatible shell.
-- The page of the Gomoku website: React, TypeScript, Vite, Tailwind CSS. The engines and their REST APIs are in `dominik-skorka/gomoku` (Python, the reference for the API and for the recording format) and `dominik-skorka/gomoku-rs` (Rust).
+- The page of the Gomoku website: React, TypeScript, Vite, Tailwind CSS. The engines and the REST API are in `dominik-skorka/gomoku-rs` (Rust); the recording format is defined in `dominik-skorka/gomoku` (Python).
 - Follow the versions pinned in `package.json` and `pnpm-lock.yaml`; do not upgrade tooling or the lockfile only because newer releases exist.
 
 | Path | Responsibility |
 |---|---|
 | `src/game/` | Rules, game state, engine loop, difficulty levels, game files |
 | `src/components/` | Board, dialogs, panels |
-| `src/api/`, `openapi/v1.json` | API client; the types are generated from a copy of the Python API's document |
+| `src/api/`, `openapi/v1.json` | API client; the types are generated from a copy of the document of `gomoku-rs`; `fixtures/` holds real replies of its server |
 | `src/lib/` | Configuration, texts, status line, theme |
 | `public/config/`, `public/locales/` | Servers and levels; texts in English and Polish |
 | `e2e/` | Browser tests with a stubbed API, desktop and phone |
@@ -40,8 +40,8 @@ Skills: `prepare-release`, `publish-release`. The parent issue is dominik-skorka
 ## P2. Engineering conventions
 
 - The page keeps the game state and applies the rules (ADR-1). The API stays generic: levels, their names and texts belong to the page (ADR-7).
-- Both servers must keep working, and the page must work when one of them is down (ADR-8).
-- A change of the API starts in the servers, compatibly within `v1`. Then update `openapi/v1.json` and the types (`README.md`, "API contract"). Never edit `src/api/schema.d.ts` by hand.
+- The page must work when a server is down (ADR-8).
+- A change of the API starts in `gomoku-rs`. Then update `openapi/v1.json` and the types (`README.md`, "API contract"). Never edit `src/api/schema.d.ts` by hand.
 - For a new or reshaped screen element, show the intended layout in the plan (screenshot of a prototype or a sketch), with realistic amounts of data, before implementing it.
 - Every text shown exists in `en.json` and `pl.json`.
 - Files that a user loads and values from `localStorage` are untrusted: check them before use.

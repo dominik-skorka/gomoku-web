@@ -11,41 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * This API version and its status
-         * @description The version's home resource: its status, dates and OpenAPI document.
-         *
-         *     A deprecated version's ``successor-version`` link points at the
-         *     successor's home resource, so it always resolves.
-         */
-        get: operations["version_home_v1_get"];
+        /** This API version */
+        get: operations["getVersion"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/analyze": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Analyse an uploaded .diag.jsonl recording
-         * @description Parse the upload and return an :class:`AnalysisReport`.
-         *
-         *     The response body is the dict produced by :meth:`AnalysisReport.to_json`
-         *     — same shape as ``gomoku analyze --json``.  We bypass FastAPI's
-         *     automatic ``response_model`` so dataclass-keyed dicts (e.g. the
-         *     ``Stone``-keyed ``player_stats``) serialise without ceremony.
-         */
-        post: operations["post_analyze_v1_analyze_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -59,17 +28,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List brains and their settings schemas
-         * @description Return one entry per brain in :data:`gomoku_brain.BRAINS`.
-         *
-         *     Each entry includes the brain's *settings JSON Schema* so a UI can
-         *     auto-render a configuration form without hard-coding the per-brain
-         *     knob list (depth, ``vcf_depth``, exploration, …).  Settings only the
-         *     server's configuration may set (file paths such as ``opening_book``)
-         *     are not listed.
-         */
-        get: operations["list_brains_v1_brains_get"];
+        /** The brains and the JSON Schemas of their settings */
+        get: operations["listBrains"];
         put?: never;
         post?: never;
         delete?: never;
@@ -85,147 +45,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The settings a brain plays with on this server
-         * @description Return every setting a move with *name* uses when the request sends
-         *     no ``brain_overrides``.
-         *
-         *     The schema from ``GET /v1/brains`` gives each setting's built-in
-         *     default; this server may play differently (a ``[brains.<name>]``
-         *     alias in ``gomoku.toml``, the ``[api].max_time_limit_s`` cap).  A
-         *     client that lets users override settings can show these values as
-         *     the baseline the overrides change.  ``engine`` says which program and
-         *     commit these settings belong to, e.g. for a saved game.
-         */
-        get: operations["get_brain_settings_v1_brains__name__settings_get"];
+        /** The settings a brain plays with on this server */
+        get: operations["getBrainSettings"];
         put?: never;
         /**
          * Whether a brain can play with given settings
-         * @description Say what a move with these ``brain_overrides`` would be played with,
-         *     for example with the settings of a saved game.
-         *
-         *     No move is searched, and nothing is changed or stored on the server.
-         *     ``settings`` are those ``POST /v1/move`` would report: unlike ``GET``,
-         *     with the ``fallback`` of a ``threat`` brain always written out.
+         * @description Asks what a move with these `brain_overrides` would be played with, for example with the settings of a saved game. No move is searched, and nothing is changed or stored on the server. Unlike `GET`, the reply always writes out the whole `fallback` of a `threat` brain, as `POST /v1/move` does.
          */
-        post: operations["post_brain_settings_v1_brains__name__settings_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/evaluate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Static heuristic eval of a board for a given side */
-        post: operations["post_evaluate_v1_evaluate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create a session
-         * @description Build a fresh :class:`GameRunner` and register it in the store.
-         *
-         *     The returned ``game_id`` is the only handle clients need — pass it
-         *     in subsequent ``/v1/games/{id}/...`` calls.  Brains (when
-         *     requested) are instantiated immediately so a bad config produces a
-         *     clean error at create-time, not on the first ``/think`` call.
-         */
-        post: operations["create_game_v1_games_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/{game_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read the current state of a session */
-        get: operations["get_game_v1_games__game_id__get"];
-        put?: never;
-        post?: never;
-        /**
-         * Drop a session
-         * @description Idempotent: deleting a missing session is a no-op (still 204).
-         *
-         *     Returning 204 for unknown IDs lets clients retry safely without
-         *     branching on whether the session is "really" gone.
-         */
-        delete: operations["delete_game_v1_games__game_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/{game_id}/moves": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Submit an external move
-         * @description Apply *req.move* on behalf of the external player at *req.stone*.
-         *
-         *     The runner enforces side-of-move and legality; mismatches surface
-         *     as 422 with a structured ``detail.error`` code so clients can
-         *     discriminate (``wrong_turn`` vs ``invalid_move`` vs
-         *     ``game_already_over``).
-         */
-        post: operations["submit_move_v1_games__game_id__moves_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/{game_id}/think": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask the brain on the current side to play its move
-         * @description Run the brain configured for the side-to-move and apply its move.
-         *
-         *     The brain runs on a worker thread (anyio) so a multi-second
-         *     search doesn't block the event loop.  The session lock is released
-         *     *only after* the apply completes — concurrent ``think`` /
-         *     ``submit_move`` calls on the same session are serialised, but
-         *     different sessions don't block each other.
-         */
-        post: operations["think_v1_games__game_id__think_post"];
+        post: operations["checkBrainSettings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -242,20 +69,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Get a brain's chosen move for a given board
-         * @description Resolve the brain, run ``get_move``, return the move (and optional diagnostics).
-         *
-         *     The brain runs in a worker thread via :func:`anyio.to_thread.run_sync`
-         *     so that a several-second search doesn't block the event loop and
-         *     starve other concurrent requests.  Diagnostics ``ContextVar``s
-         *     propagate through correctly because anyio copies the task context
-         *     on dispatch.
-         *
-         *     The reply says what the move was played with (``settings``,
-         *     ``engine``), e.g. for a saved game: only the server knows the
-         *     settings after overrides, defaults and its time cap.
+         * The move of a brain in a position
+         * @description The server keeps no games: every request carries the whole board. The search time is limited by the server; a request may wait for a free processor.
          */
-        post: operations["post_move_v1_move_post"];
+        post: operations["chooseMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The static score of a position
+         * @description No brain and no search.
+         */
+        post: operations["evaluate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -266,580 +103,188 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * Board
-         * @description Immutable-style gomoku board. Use place_stone() to get a new board with a move applied.
-         */
+        /** @description A square board. Without a grid it is empty. */
         Board: {
-            /** Grid */
+            /** @description One list per row, from row 1 down: 0 empty, 1 black, 2 white. Empty, or `size` rows of `size` cells. */
             grid?: components["schemas"]["Stone"][][];
-            /** Occupied */
-            occupied?: [
-                number,
-                number
-            ][];
-            /**
-             * Size
-             * @default 15
-             */
+            /** @default 15 */
             size?: number;
         };
-        /** Body_post_analyze_v1_analyze_post */
-        Body_post_analyze_v1_analyze_post: {
-            /**
-             * File
-             * @description .diag.jsonl recording
-             */
-            file: string;
-        };
-        /**
-         * BrainInfo
-         * @description Metadata for a single registered brain — returned by ``GET /v1/brains``.
-         */
+        /** @description A brain. */
         BrainInfo: {
-            /**
-             * Name
-             * @description Registry key — pass this as ``brain`` in /v1/move.
-             */
+            /** @description Its type, the value of `brain` in a move request. */
             name: string;
-            /**
-             * Settings Schema
-             * @description JSON Schema generated from the brain's pydantic settings model. Useful for clients that want to render a settings UI without hard-coding the knob list.
-             */
+            /** @description JSON Schema of the settings that `brain_overrides` may change. */
             settings_schema: {
                 [key: string]: unknown;
             };
         };
-        /**
-         * BrainSettingsRequest
-         * @description Request payload for ``POST /v1/brains/{name}/settings``.
-         */
+        /** @description Settings to check. */
         BrainSettingsRequest: {
-            /**
-             * Brain Overrides
-             * @description The settings to check; the others keep the server's values.  A nested group is replaced whole.
-             */
+            /** @description The settings to check; the others keep the server's values. A nested table is replaced whole. */
             brain_overrides?: {
                 [key: string]: unknown;
             } | null;
         };
-        /**
-         * BrainSettingsResponse
-         * @description Response payload for ``GET`` and ``POST /v1/brains/{name}/settings``.
-         */
+        /** @description The settings of a brain on this server. */
         BrainSettingsResponse: {
-            /** @description The program that plays; the same for every brain of the server. */
-            engine: components["schemas"]["EngineInfo"];
-            /**
-             * Name
-             * @description The brain name or alias that was asked for.
-             */
+            /** @description The brain type or alias that was asked for. */
             name: string;
-            /**
-             * Settings
-             * @description Every setting a move with this brain uses when the request sends no ``brain_overrides``: the server's ``[brains.<name>]`` alias, the brain's defaults for what the alias leaves out, and the server's time cap.  Keys follow the type's ``settings_schema`` from ``GET /v1/brains``.
-             */
+            /** @description The settings of a move without `brain_overrides`: the alias of the server's `gomoku.toml`, defaults for the rest, and the server's time limit. */
             settings: {
                 [key: string]: unknown;
             };
-            /**
-             * Type
-             * @description The registry brain it resolves to (``alphabeta``, ``threat``, …).
-             */
+            /** @description The program that plays; the same for every brain of the server. */
+            engine: components["schemas"]["Engine"];
+            /** @description The brain type, also when `name` is an alias. */
             type: string;
         };
-        /**
-         * BrainsResponse
-         * @description Response payload for ``GET /v1/brains``.
-         */
+        /** @description The brains of this server. */
         BrainsResponse: {
-            /** Brains */
             brains: components["schemas"]["BrainInfo"][];
         };
-        /**
-         * CandidateInfo
-         * @description A candidate move with its score.
-         *
-         *     ``score_type`` declares what the ``score`` represents so the analyzer can
-         *     compare apples to apples across brains:
-         *
-         *     * ``"eval"``    — static evaluation (AlphaBetaBrain): higher is better for
-         *                       the side to move.  No fixed range; wins ≈ ±100 000.
-         *     * ``"winrate"`` — root-visit winrate proportion (MCTSBrain), in ``[0, 1]``.
-         *     * ``"visits"``  — raw visit count for MCTS root children.
-         *     * ``"priority"``— threat-brain ordering score (higher = more urgent).
-         */
-        CandidateInfo: {
-            move: components["schemas"]["Move-Output"];
-            /** Score */
-            score: number;
-            /**
-             * Score Type
-             * @default eval
-             */
-            score_type?: string;
-        };
-        /**
-         * CreateGameRequest
-         * @description Request payload for ``POST /v1/games``.
-         */
-        CreateGameRequest: {
-            /** @description Black-side configuration.  Default: external. */
-            black?: components["schemas"]["PlayerConfig"];
-            /**
-             * Board Size
-             * @description N for an NxN board.
-             * @default 15
-             */
-            board_size?: number;
-            /**
-             * Diagnostics
-             * @description When ``true``, the session activates a :class:`DiagnosticsRecorder` and writes per-move diagnostics to a ``gomoku_*.diag.jsonl`` companion file. Independent of the per-call ``think`` diagnostics — even when this flag is off, ``think`` still returns in-memory diagnostics on the response.
-             * @default false
-             */
-            diagnostics?: boolean;
-            /**
-             * Record
-             * @description When ``true``, the session writes its moves to a ``gomoku_*.json`` recording in a per-session temp dir.  The path appears on ``GET /v1/games/{id}`` as ``record_dir`` so clients can fetch the file out-of-band.  The directory is removed when the session is deleted or expires.
-             * @default false
-             */
-            record?: boolean;
-            /** @description White-side configuration.  Default: external. */
-            white?: components["schemas"]["PlayerConfig"];
-            /**
-             * Win Length
-             * @description Stones in a row needed to win.
-             * @default 5
-             */
-            win_length?: number;
-        };
-        /**
-         * EngineInfo
-         * @description The program that answers.
-         *
-         *     Other servers of this API have brains of the same names, and the commit
-         *     gives the settings of a brain their meaning.
-         */
-        EngineInfo: {
-            /**
-             * Name
-             * @description The program: ``gomoku``.
-             */
+        /** @description The program that answers. Other programs have brains of the same names, and the commit gives the settings of a brain their meaning. */
+        Engine: {
+            /** @description The program: `gomoku-rs`. */
             name: string;
-            /**
-             * Revision
-             * @description The commit the server was built from, ending in ``-dirty`` if its files differed from that commit, or ``unknown``.
-             */
-            revision: string;
-            /**
-             * Version
-             * @description The version of the program.
-             */
+            /** @description The version of the program. */
             version: string;
+            /** @description The commit the server was built from, or `unknown`. */
+            revision: string;
         };
-        /**
-         * EvaluateRequest
-         * @description Request payload for ``POST /v1/evaluate`` — static heuristic eval.
-         *
-         *     No brain is involved; this is a cheap call into
-         *     :func:`gomoku_brain.evaluate.evaluate_board`.
-         */
+        /** @description A position to score. */
         EvaluateRequest: {
-            /** @description Position to evaluate. */
+            /** @description The position. */
             board: components["schemas"]["Board"];
-            /** @description Whose perspective the eval is from.  Higher = better for *this* side; the same board returns roughly opposite scores for opposite stones. */
+            /** @description The side the score is for: 1 black, 2 white. */
             side_to_move: components["schemas"]["Stone"];
         };
-        /**
-         * EvaluateResponse
-         * @description Response payload for ``POST /v1/evaluate``.
-         */
+        /** @description The score of a position. */
         EvaluateResponse: {
-            /**
-             * Score
-             * @description Heuristic score from ``side_to_move``'s perspective.  Clamped to ±99 000 — never reaches the ±100 000 win/loss constants used by the search.
-             */
+            /** @description Higher is better for `side_to_move`; between -99000 and 99000. */
             score: number;
         };
-        /**
-         * GameResult
-         * @description Outcome of a completed game.
-         */
-        GameResult: {
-            winner?: components["schemas"]["Stone"] | null;
-            /** Winning Moves */
-            winning_moves?: components["schemas"]["Move-Output"][] | null;
+        /** @description Something wrong in a request body. */
+        InvalidField: {
+            /** @description Where: a JSON Pointer as a URI fragment, e.g. `#/board/size`; `#` is the whole body. */
+            pointer: string;
+            /** @description What is wrong, for a program, e.g. `missing`. New codes may be added. */
+            code: string;
+            /** @description What is wrong, for a person. */
+            detail: string;
         };
-        /**
-         * GameStateResponse
-         * @description Response payload for ``POST /v1/games`` and ``GET /v1/games/{id}``.
-         *
-         *     Captures everything a UI needs to render the current state: who's
-         *     configured for each side, whose turn it is, the board, the move
-         *     history, and the result if the game has finished.
-         */
-        GameStateResponse: {
-            /**
-             * Black Brain
-             * @description Brain name for Black, or null when external.
-             */
-            black_brain: string | null;
-            board: components["schemas"]["Board"];
-            /**
-             * Diag Dir
-             * @description Filesystem dir of the .diag.jsonl, when ``diagnostics=true``.
-             */
-            diag_dir?: string | null;
-            /**
-             * Game Id
-             * @description Session UUID — pass to subsequent /v1/games/{id}/* calls.
-             */
-            game_id: string;
-            /** History */
-            history: components["schemas"]["HistoryEntry"][];
-            /**
-             * Move Number
-             * @description 1-based number of the *next* move (== len(history) + 1).
-             */
-            move_number: number;
-            /**
-             * Record Dir
-             * @description Filesystem dir of the recording, when ``record=true``.
-             */
-            record_dir?: string | null;
-            /** @description Set once the game ends; null while in progress. */
-            result: components["schemas"]["GameResult"] | null;
-            side_to_move: components["schemas"]["Stone"];
-            /**
-             * White Brain
-             * @description Brain name for White, or null when external.
-             */
-            white_brain: string | null;
-        };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
-        };
-        /**
-         * HistoryEntry
-         * @description One entry in ``GameStateResponse.history``.
-         */
-        HistoryEntry: {
-            move: components["schemas"]["Move-Output"];
-            stone: components["schemas"]["Stone"];
-        };
-        /**
-         * Move
-         * @description A board position (row, col), both zero-indexed.
-         */
-        "Move-Input": {
-            /** Col */
+        /** @description A cell; `row` and `col` count from 0. */
+        Move: {
             col: number;
-            /** Row */
-            row: number;
-        };
-        /**
-         * Move
-         * @description A board position (row, col), both zero-indexed.
-         */
-        "Move-Output": {
-            /** Col */
-            col: number;
-            /**
-             * Position
-             * @description Human-readable notation, e.g. ``H8``.
-             */
+            /** @description The cell as players write it, e.g. `H8`. */
             readonly position: string;
-            /** Row */
             row: number;
         };
-        /**
-         * MoveDiagnostics
-         * @description Diagnostics collected for a single move decision.
-         */
-        MoveDiagnostics: {
-            alternative_best?: components["schemas"]["CandidateInfo"] | null;
-            /** Board Stones */
-            board_stones?: string[];
-            chosen_move?: components["schemas"]["Move-Output"] | null;
-            /**
-             * Decision Path
-             * @default
-             */
-            decision_path?: string;
-            /** Eval After */
-            eval_after?: number | null;
-            /** Eval Before */
-            eval_before?: number | null;
-            /** Move Number */
-            move_number: number;
-            /** Notes */
-            notes?: string[];
-            /**
-             * @default {
-             *       "four_threats": 0,
-             *       "three_threats": 0
-             *     }
-             */
-            opp_threats?: components["schemas"]["ThreatInfo"];
-            /**
-             * @default {
-             *       "four_threats": 0,
-             *       "three_threats": 0
-             *     }
-             */
-            our_threats?: components["schemas"]["ThreatInfo"];
-            /** @default {} */
-            search_stats?: components["schemas"]["SearchStats"];
-            stone: components["schemas"]["Stone"];
-            /**
-             * Think Time Ms
-             * @default 0
-             */
-            think_time_ms?: number;
-            /** Top Candidates */
-            top_candidates?: components["schemas"]["CandidateInfo"][];
-        };
-        /**
-         * MoveRequest
-         * @description Request payload for ``POST /v1/move``.
-         *
-         *     Stateless: the client passes the full board, the side to move, and a
-         *     brain reference; the server replies with the brain's chosen move.
-         *     No session is created.
-         */
+        /** @description A position and the brain that is to play. */
         MoveRequest: {
-            /** @description Current position.  Must be a legal Gomoku board state. */
+            /** @description The position, with at least one empty cell. */
             board: components["schemas"]["Board"];
-            /**
-             * Brain
-             * @description Registry name or TOML alias of the brain to consult.
-             * @example alphabeta
-             * @example threat
-             * @example mcts
-             */
+            /** @description A brain type, or an alias of the server's `gomoku.toml`. */
             brain: string;
-            /**
-             * Brain Overrides
-             * @description Per-request tweaks merged on top of the resolved brain settings, validated against the brain's pydantic model.  Use sparingly — most clients should configure brains via the TOML aliases.  Settings that name server files (``opening_book``) cannot be changed: a different value is a 422.
-             */
+            /** @description Settings for this move only; `GET /v1/brains` lists them. */
             brain_overrides?: {
                 [key: string]: unknown;
             } | null;
-            /**
-             * Diagnostics
-             * @description When ``true``, the server activates a diagnostics :class:`~gomoku.diagnostics.MoveDiagnostics` ContextVar around the brain call and returns the captured record on the response.  Adds a measurable cost to the request (brains do extra evaluation when diagnostics are active), so leave it off when you only need the move.
-             * @default false
-             */
-            diagnostics?: boolean;
-            /** @description Whose turn it is.  ``Stone.EMPTY`` is rejected — only ``Stone.BLACK`` (1) or ``Stone.WHITE`` (2) are valid. */
+            /** @description The side to play: 1 black, 2 white. */
             side_to_move: components["schemas"]["Stone"];
         };
-        /**
-         * MoveResponse
-         * @description Response payload for ``POST /v1/move``.
-         */
+        /** @description The chosen move. */
         MoveResponse: {
-            /**
-             * Brain
-             * @description Echo of the brain key used (post-alias resolution).
-             */
+            /** @description The brain type, also when the request named an alias. */
             brain: string;
-            /** @description Per-move diagnostics when the request set ``diagnostics: true``; ``null`` otherwise.  Schema matches the lines of a ``.diag.jsonl`` recording so callers can pipe straight into ``analyze_diagnostics``. */
-            diagnostics?: components["schemas"]["MoveDiagnostics"] | null;
-            /** @description The program that played. */
-            engine: components["schemas"]["EngineInfo"];
-            /** @description Move chosen by the brain. */
-            move: components["schemas"]["Move-Output"];
-            /**
-             * Settings
-             * @description Every setting the move was played with, after ``brain_overrides`` and the server's time limit, except those only the server may choose.
-             */
+            /** @description The move. */
+            move: components["schemas"]["Move"];
+            /** @description Every setting the move was played with, after `brain_overrides` and the server's time limit, except those only the server may choose. */
             settings: {
                 [key: string]: unknown;
             };
+            /** @description The program that played. */
+            engine: components["schemas"]["Engine"];
+        };
+        /** @description An error, as RFC 9457 describes it. */
+        Problem: {
+            /** @description The phrase of the HTTP status. */
+            title: string;
+            /** @description The HTTP status. */
+            status: number;
+            /** @description What went wrong, for a person. The text may change. */
+            detail: string;
+            /** @description What went wrong, for a program: `not_found`, `method_not_allowed`, `unsupported_version`, `body_too_large`, `invalid_body`, `invalid_side_to_move`, `board_full`, `unknown_brain`, `brain_resolution_failed`, `invalid_brain_overrides`, `rate_limit_exceeded`, `server_busy` or `internal_error`. New codes may be added: treat an unknown one by its `status`. */
+            code: string;
+            /** @description With `invalid_body`: everything that is wrong with the body. */
+            errors?: components["schemas"]["InvalidField"][];
+            /** @description With `invalid_brain_overrides`: the settings that are refused, as dotted paths; of unknown ones and of ones out of range only the first. */
+            fields?: string[];
+            /** @description With `unknown_brain`: the names a request may use. */
+            available?: string[];
         };
         /**
-         * PlayerConfig
-         * @description Configuration for one side of a session.
-         *
-         *     A side may be **brain-driven** (set ``brain``) or **external**
-         *     (omit ``brain``).  External sides advance via
-         *     ``POST /v1/games/{id}/moves``; brain-driven sides advance via
-         *     ``POST /v1/games/{id}/think``.  The two patterns mix freely — a
-         *     typical "play against AI" UI configures one external side and one
-         *     brain.
-         */
-        PlayerConfig: {
-            /**
-             * Brain
-             * @description Registry name or TOML alias of the brain to use for this side.  ``null`` (or omit) marks the side as external — moves arrive via ``POST /v1/games/{id}/moves``.
-             * @example alphabeta
-             * @example null
-             */
-            brain?: string | null;
-            /**
-             * Brain Overrides
-             * @description Per-session tweaks merged on top of the resolved brain settings.  Ignored when ``brain`` is ``null``.  Settings that name server files (``opening_book``) cannot be changed: a different value is a 422.
-             */
-            brain_overrides?: {
-                [key: string]: unknown;
-            } | null;
-        };
-        /**
-         * SearchStats
-         * @description Statistics from the search algorithm.
-         */
-        SearchStats: {
-            /** Aspiration Resets */
-            aspiration_resets?: number | null;
-            /** Depth Reached */
-            depth_reached?: number | null;
-            /** Iterations */
-            iterations?: number | null;
-            /** Nodes Searched */
-            nodes_searched?: number | null;
-            /** Qs Nodes Searched */
-            qs_nodes_searched?: number | null;
-            /** Time Ms */
-            time_ms?: number | null;
-            /** Tt Hits */
-            tt_hits?: number | null;
-            /** Tt Probes */
-            tt_probes?: number | null;
-            /** Tt Size */
-            tt_size?: number | null;
-        };
-        /**
-         * Stone
-         * @description Represents the state of a board cell.
+         * @description 0 empty, 1 black, 2 white.
          * @enum {integer}
          */
         Stone: 0 | 1 | 2;
-        /**
-         * SubmitMoveRequest
-         * @description Request payload for ``POST /v1/games/{id}/moves`` — external move.
-         */
-        SubmitMoveRequest: {
-            /** @description Cell coordinates the external player chose. */
-            move: components["schemas"]["Move-Input"];
-            /** @description The colour playing this move; must equal the session's current side_to_move. */
-            stone: components["schemas"]["Stone"];
-        };
-        /**
-         * ThinkRequest
-         * @description Request payload for ``POST /v1/games/{id}/think``.
-         *
-         *     Optional knobs only — the brain is whatever the session was
-         *     constructed with for the current side.
-         */
-        ThinkRequest: {
-            /**
-             * Diagnostics
-             * @description Return the per-move :class:`MoveDiagnostics` record on the response.  Independent of the session's recording flag — useful when a UI wants to render search internals for *this* move without producing a file.
-             * @default false
-             */
-            diagnostics?: boolean;
-        };
-        /**
-         * ThinkResponse
-         * @description Response payload for ``POST /v1/games/{id}/think``.
-         */
-        ThinkResponse: {
-            /** @description Populated when ``diagnostics: true`` was requested; ``null`` otherwise. */
-            diagnostics?: components["schemas"]["MoveDiagnostics"] | null;
-            /** @description Move the brain chose and the runner applied. */
-            move: components["schemas"]["Move-Output"];
-            /** @description Updated session state after the move. */
-            state: components["schemas"]["GameStateResponse"];
-        };
-        /**
-         * ThreatInfo
-         * @description Summary of threats detected for one side.
-         */
-        ThreatInfo: {
-            /**
-             * Four Threats
-             * @default 0
-             */
-            four_threats?: number;
-            /**
-             * Three Threats
-             * @default 0
-             */
-            three_threats?: number;
-            /** Vcf Result */
-            vcf_result?: string | null;
-            /** Vct Result */
-            vct_result?: string | null;
-        };
-        /** ValidationError */
-        ValidationError: {
-            /** Context */
-            ctx?: Record<string, never>;
-            /** Input */
-            input?: unknown;
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-        };
-        /**
-         * VersionInfo
-         * @description One API version and its lifecycle status — an entry of ``GET /versions``.
-         */
+        /** @description An API version. */
         VersionInfo: {
-            /**
-             * Deprecated
-             * @description Date the version was deprecated, if it is.
-             */
+            /** @description Since when the version is deprecated. */
             deprecated?: string | null;
-            /**
-             * Openapi
-             * @description OpenAPI document describing only this version.
-             * @example /v1/openapi.json
-             */
+            /** @description The OpenAPI document of the version. */
             openapi: string;
-            /**
-             * Path
-             * @description URL prefix of every endpoint in this version.
-             * @example /v1
-             */
+            /** @description The start of every path of the version. */
             path: string;
             /**
-             * Released
              * Format: date
-             * @description Date the version was first served.
+             * @description The date of the last incompatible change.
              */
             released: string;
             /**
-             * Status
-             * @description ``deprecated`` versions still work but will be removed after their sunset date.  A version whose deprecation date is still ahead stays ``stable`` until then.
+             * @description A deprecated version still works, until its `sunset`.
              * @enum {string}
              */
             status: "stable" | "deprecated";
-            /**
-             * Successor
-             * @description Version that replaces this one, if any.
-             */
+            /** @description The version that replaces this one. */
             successor?: string | null;
-            /**
-             * Sunset
-             * @description Date after which the version may be removed.
-             */
+            /** @description After this date the version may be removed. */
             sunset?: string | null;
-            /**
-             * Version
-             * @description Version name, which is also its URL prefix.
-             * @example v1
-             */
+            /** @description The name of the version. */
             version: string;
         };
     };
-    responses: never;
+    responses: {
+        /** @description No brain has this name (code `unknown_brain`, or `not_found` if the name in the path is not UTF-8). */
+        UnknownBrain: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The body has more than 256 KiB (code `body_too_large`). */
+        BodyTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The client has sent more requests than the server allows (code `rate_limit_exceeded`). */
+        RateLimited: {
+            headers: {
+                /** @description Seconds to wait before the next try. */
+                "Retry-After": number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
     parameters: never;
     requestBodies: never;
     headers: never;
@@ -847,7 +292,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    version_home_v1_get: {
+    getVersion: {
         parameters: {
             query?: never;
             header?: never;
@@ -856,7 +301,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The reply. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -865,58 +310,10 @@ export interface operations {
                     "application/json": components["schemas"]["VersionInfo"];
                 };
             };
+            429: components["responses"]["RateLimited"];
         };
     };
-    post_analyze_v1_analyze_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_post_analyze_v1_analyze_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description File body could not be parsed as a diagnostics recording. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Upload exceeds the size limit. */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_brains_v1_brains_get: {
+    listBrains: {
         parameters: {
             query?: never;
             header?: never;
@@ -925,7 +322,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The reply. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -934,21 +331,22 @@ export interface operations {
                     "application/json": components["schemas"]["BrainsResponse"];
                 };
             };
+            429: components["responses"]["RateLimited"];
         };
     };
-    get_brain_settings_v1_brains__name__settings_get: {
+    getBrainSettings: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description Registry name or ``[brains.<name>]`` alias. */
+                /** @description A brain type or an alias. */
                 name: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The reply. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -957,28 +355,25 @@ export interface operations {
                     "application/json": components["schemas"]["BrainSettingsResponse"];
                 };
             };
-            /** @description Unknown brain name or alias. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The server's configuration for this alias is invalid. */
+            404: components["responses"]["UnknownBrain"];
+            /** @description The alias in the server's `gomoku.toml` is invalid (code `brain_resolution_failed`). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
+            429: components["responses"]["RateLimited"];
         };
     };
-    post_brain_settings_v1_brains__name__settings_post: {
+    checkBrainSettings: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description Registry name or ``[brains.<name>]`` alias. */
+                /** @description A brain type or an alias. */
                 name: string;
             };
             cookie?: never;
@@ -989,7 +384,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description The reply. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -998,250 +393,21 @@ export interface operations {
                     "application/json": components["schemas"]["BrainSettingsResponse"];
                 };
             };
-            /** @description Unknown brain name or alias. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The settings are not valid here: ``detail.fields`` names them, with dots for nested ones.  Also for an invalid body or alias, without ``fields``. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    post_evaluate_v1_evaluate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EvaluateRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EvaluateResponse"];
-                };
-            };
-            /** @description Invalid side (must be BLACK or WHITE, not EMPTY). */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    create_game_v1_games_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateGameRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GameStateResponse"];
-                };
-            };
-            /** @description One of the requested brains is unknown. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid request payload (bad config, brain overrides). */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    get_game_v1_games__game_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Session UUID returned by ``POST /v1/games``. */
-                game_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GameStateResponse"];
-                };
-            };
-            /** @description Session not found or expired. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
+            404: components["responses"]["UnknownBrain"];
+            413: components["responses"]["BodyTooLarge"];
+            /** @description A setting is not valid here (code `invalid_brain_overrides`, with `fields`), the body is not a valid request (`invalid_body`), or the alias in the server's `gomoku.toml` is invalid (`brain_resolution_failed`). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            429: components["responses"]["RateLimited"];
         };
     };
-    delete_game_v1_games__game_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Session UUID returned by ``POST /v1/games``. */
-                game_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    submit_move_v1_games__game_id__moves_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Session UUID returned by ``POST /v1/games``. */
-                game_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SubmitMoveRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GameStateResponse"];
-                };
-            };
-            /** @description Session not found or expired. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Wrong turn, illegal move, or game already over. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    think_v1_games__game_id__think_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Session UUID returned by ``POST /v1/games``. */
-                game_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ThinkRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ThinkResponse"];
-                };
-            };
-            /** @description Session not found or expired. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Current side is external, or game already over. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Per-IP rate limit exceeded. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    post_move_v1_move_post: {
+    chooseMove: {
         parameters: {
             query?: never;
             header?: never;
@@ -1254,7 +420,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description The reply. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1263,27 +429,72 @@ export interface operations {
                     "application/json": components["schemas"]["MoveResponse"];
                 };
             };
-            /** @description Unknown brain name. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid request payload (bad side, no candidates, etc.). */
+            404: components["responses"]["UnknownBrain"];
+            413: components["responses"]["BodyTooLarge"];
+            /** @description No move can be played for this request (codes `invalid_body`, `invalid_side_to_move`, `board_full`, `invalid_brain_overrides`, `brain_resolution_failed`). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
-            /** @description Per-IP rate limit exceeded. */
+            /** @description The client has sent more requests than the server allows (code `rate_limit_exceeded`), or no place for a search got free in time (`server_busy`). */
             429: {
+                headers: {
+                    /** @description Seconds to wait before the next try. */
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The search failed (code `internal_error`). */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
+        };
+    };
+    evaluate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluateRequest"];
+            };
+        };
+        responses: {
+            /** @description The reply. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluateResponse"];
+                };
+            };
+            413: components["responses"]["BodyTooLarge"];
+            /** @description The body is not a valid request (codes `invalid_body`, `invalid_side_to_move`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
         };
     };
 }

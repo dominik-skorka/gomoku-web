@@ -48,8 +48,8 @@ describe("levels", () => {
 });
 
 describe("levels on several servers", () => {
-  const python = { id: "python", label: "Python", base: "/api" };
-  const rust = { id: "rust", label: "Rust", base: "/api-rust" };
+  const python = { id: "python", label: "Python", base: "/" };
+  const rust = { id: "rust", label: "Rust", base: "/two" };
   const load = (apis: object[]) =>
     loadConfig(
       async () =>

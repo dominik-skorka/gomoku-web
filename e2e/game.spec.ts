@@ -1,18 +1,25 @@
 import { readFile } from "node:fs/promises";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
+import rateLimited from "../src/api/fixtures/rate-limited.json" with { type: "json" };
+import settingsRefused from "../src/api/fixtures/settings-refused.json" with { type: "json" };
+import unknownBrain from "../src/api/fixtures/unknown-brain.json" with { type: "json" };
 
-// The shipped config.json also names a Rust server.  Unless a test answers for
-// it, it is down: no test may reach one that happens to run on this machine.
-test.beforeEach(({ page }) => page.route("**/api-rust/**", (route) => route.fulfill({ status: 502, body: "{}" })));
+// Unless a test answers for the server, it is down: no test may reach one that
+// happens to run on this machine.
+test.beforeEach(({ page }) => page.route("/v1/**", (route) => route.fulfill({ status: 502, body: "{}" })));
+
+const STUB_ENGINE = { name: "stub", version: "0.0.1", revision: "unknown" };
 
 /** Engine stub: answers each move request with the next cell of `cells`. */
 async function stubEngine(page: Page, cells: [number, number][]) {
   const requests: unknown[] = [];
   let i = 0;
-  await page.route("**/api/v1/move", async (route) => {
-    requests.push(route.request().postDataJSON());
+  await page.route("/v1/move", async (route) => {
+    const request = route.request().postDataJSON();
+    requests.push(request);
     const [row, col] = cells[i++ % cells.length] as [number, number];
-    await route.fulfill({ json: { move: { row, col, position: "" }, brain: "stub", diagnostics: null } });
+    const played = { settings: request.brain_overrides ?? {}, engine: STUB_ENGINE };
+    await route.fulfill({ json: { move: { row, col, position: "" }, brain: "stub", ...played } });
   });
   return requests;
 }
@@ -135,16 +142,16 @@ test("engine vs engine: plays itself, pauses, steps one move at a time", async (
 
 test("rate limited: says so, counts down and retries by itself", async ({ page }) => {
   let calls = 0;
-  await page.route("**/api/v1/move", async (route) => {
+  await page.route("/v1/move", async (route) => {
     calls++;
     if (calls === 1) {
       await route.fulfill({
         status: 429,
         headers: { "Retry-After": "2" },
-        json: { detail: { error: "rate_limit_exceeded" } },
+        json: rateLimited.body,
       });
     } else {
-      await route.fulfill({ json: { move: { row: 0, col: 0, position: "A1" }, brain: "stub", diagnostics: null } });
+      await route.fulfill({ json: { move: { row: 0, col: 0, position: "A1" }, brain: "stub" } });
     }
   });
   await startGame(page, "Computer", "Human");
@@ -153,6 +160,68 @@ test("rate limited: says so, counts down and retries by itself", async ({ page }
   await expect(bar(page, "black").getByText(/Retrying in \d s/)).toBeVisible();
   await expect(status(page)).toHaveText(/Your move/, { timeout: 5000 });
   expect(calls).toBe(2);
+});
+
+test("server: every request goes to /v1 on the page's own origin", async ({ page, baseURL }) => {
+  const urls: string[] = [];
+  page.on("request", (request) => {
+    if (["fetch", "xhr"].includes(request.resourceType())) urls.push(request.url());
+  });
+  await stubBrains(page);
+  await stubEngine(page, [[0, 0]]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Difficulty levels" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Algorithm")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await startGame(page, "Computer", "Human");
+  await expect(status(page)).toHaveText(/Your move/);
+  const paths = urls.map((url) => url.replace(`${baseURL}/`, "/"));
+  expect(paths).toContain("/v1/move");
+  // The others are files of the website.
+  expect(paths.filter((path) => !/^\/(v1\/|config\/|locales\/|version\.json$)/.test(path))).toEqual([]);
+});
+
+test("server: a proxy without it, whose reply is no JSON: says so and offers Retry", async ({ page }) => {
+  await page.route("/v1/move", (route) =>
+    route.fulfill({ status: 502, contentType: "text/html", body: "<h1>Bad Gateway</h1>" }),
+  );
+  await startGame(page, "Computer", "Human");
+  await expect(bar(page, "black")).toContainText("The game server is unavailable.");
+  await stubEngine(page, [[0, 0]]);
+  await bar(page, "black").getByRole("button", { name: "Retry" }).click();
+  await expect(status(page)).toHaveText(/Your move/);
+});
+
+test("server: what website 0.6.0 saved in the browser does not stop the page", async ({ page }) => {
+  const engine = (preset: string) => ({ kind: "engine", preset });
+  const stored = {
+    "gomoku.settings": { size: 15, winLength: 5, black: engine("own-1"), white: { kind: "human", preset: "hard" } },
+    "gomoku.levels": {
+      easy: { api: "rust", brain: "negamax", overrides: { depth: 1 } },
+      hard: { api: "python", brain: "mcts", overrides: { simulations: 100 } },
+    },
+    "gomoku.ownLevels": [
+      { id: "own-1", label: "Mine", api: "python", brain: "mcts", overrides: { simulations: 50 } },
+      { id: "own-2", label: "Rusty", api: "rust", brain: "alphabeta", overrides: { depth: 3 } },
+    ],
+  };
+  await page.addInitScript(
+    (entries) => {
+      for (const [key, value] of entries) localStorage.setItem(key, value);
+    },
+    Object.entries(stored).map(([key, value]): [string, string] => [key, JSON.stringify(value)]),
+  );
+  const requests = await stubEngine(page, [[0, 0]]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "New game" }).filter({ visible: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("group", { name: "Black" }).getByText("Computer", { exact: true }).click();
+  // The level of the server that is gone is not offered, the other one is.
+  await expect(levelList(page, "Black").locator("option", { hasText: "Mine" })).toHaveCount(0);
+  await levelList(page, "Black").selectOption({ label: "Rusty · alphabeta" });
+  await dialog.getByRole("button", { name: "Start" }).click();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests[0]).toMatchObject({ brain: "alphabeta", brain_overrides: { depth: 3 } });
 });
 
 test("resign: asks first, then the computer wins and the game is over", async ({ page }) => {
@@ -559,7 +628,7 @@ test("config.json decides the levels and what each sends to the engine", async (
   await page.route("**/config.json", (route) =>
     route.fulfill({
       json: {
-        apiBase: "/api",
+        apiBase: "/",
         defaultLevel: "blitz",
         levels: [{ id: "blitz", brain: "random", overrides: { seed: 1 }, typicalSeconds: 0 }],
       },
@@ -587,8 +656,8 @@ const SERVER_SETTINGS: Record<string, Record<string, unknown>> = {
 };
 
 async function stubBrains(page: Page) {
-  await page.route("**/api/v1/brains", (route) => route.fulfill({ json: BRAINS }));
-  await page.route("**/api/v1/brains/*/settings", (route) => {
+  await page.route("/v1/brains", (route) => route.fulfill({ json: BRAINS }));
+  await page.route("/v1/brains/*/settings", (route) => {
     const name = new URL(route.request().url()).pathname.split("/").at(-2) ?? "";
     return route.fulfill({ json: { name, type: name, settings: SERVER_SETTINGS[name] ?? {} } });
   });
@@ -646,7 +715,7 @@ test("level settings: show the server's values, mark and send changes, restore t
   // The shipped levels on one server; for several see below.
   await page.route("**/config.json", async (route) => {
     const { apis: _, ...shipped } = await (await route.fetch()).json();
-    await route.fulfill({ json: { ...shipped, apiBase: "/api" } });
+    await route.fulfill({ json: { ...shipped, apiBase: "/" } });
   });
   await stubBrains(page);
   const requests = await stubEngine(page, [
@@ -787,7 +856,7 @@ test("level settings: a value typed as soon as the server answers is saved", asy
   const answered = new Promise<void>((resolve) => {
     answer = resolve;
   });
-  await page.route("**/api/v1/brains/negamax/settings", async (route) => {
+  await page.route("/v1/brains/negamax/settings", async (route) => {
     await answered;
     await route.fallback();
   });
@@ -823,7 +892,7 @@ test("level settings: a value typed as soon as the server answers is saved", asy
 
 test("level settings: without the server's values they can still be changed", async ({ page }) => {
   await stubBrains(page);
-  await page.route("**/api/v1/brains/*/settings", (route) => route.fulfill({ status: 502, body: "{}" }));
+  await page.route("/v1/brains/*/settings", (route) => route.fulfill({ status: 502, body: "{}" }));
   await page.clock.install();
   await page.goto("/");
   await page.getByRole("button", { name: "Difficulty levels" }).click();
@@ -844,7 +913,7 @@ test("level settings: without the server's values they can still be changed", as
   // Opening the level again asks the server again, which does not lock them.
   await dialog.getByRole("tab", { name: /Master/ }).click();
   await expect(depth).toBeHidden();
-  const again = page.waitForRequest("**/api/v1/brains/negamax/settings");
+  const again = page.waitForRequest("/v1/brains/negamax/settings");
   await dialog.getByRole("tab", { name: /Easy/ }).click();
   await again;
   await expect(depth).toBeEnabled({ timeout: 1000 });
@@ -958,8 +1027,8 @@ async function stubTwoServers(page: Page) {
     route.fulfill({
       json: {
         apis: [
-          { id: "python", label: "Python", base: "/api" },
-          { id: "rust", label: "Rust", base: "/api-rust" },
+          { id: "python", label: "Python", base: "/" },
+          { id: "rust", label: "Rust", base: "/two" },
         ],
         defaultLevel: "medium",
         levels: [
@@ -977,15 +1046,15 @@ async function stubTwoServers(page: Page) {
     [0, 6],
   ]);
   const alphabeta = BRAINS.brains.filter((b) => b.name === "alphabeta");
-  await page.route("**/api-rust/v1/brains", (route) => route.fulfill({ json: { brains: alphabeta } }));
-  await page.route("**/api-rust/v1/brains/*/settings", (route) =>
+  await page.route("/two/v1/brains", (route) => route.fulfill({ json: { brains: alphabeta } }));
+  await page.route("/two/v1/brains/*/settings", (route) =>
     route.fulfill({ json: { name: "alphabeta", type: "alphabeta", settings: { depth: 6, lmr: true } } }),
   );
   const rust: unknown[] = [];
-  await page.route("**/api-rust/v1/move", async (route) => {
+  await page.route("/two/v1/move", async (route) => {
     const move = { row: 2, col: 2 * rust.length, position: "" };
     rust.push(route.request().postDataJSON());
-    await route.fulfill({ json: { move, brain: "stub", diagnostics: null } });
+    await route.fulfill({ json: { move, brain: "stub" } });
   });
   return { python, rust };
 }
@@ -1042,7 +1111,7 @@ test("several servers: the same engine from each plays in one game", async ({ pa
 test("several servers: one that is down does not block the other", async ({ page }) => {
   const { python, rust } = await stubTwoServers(page);
   let down = true;
-  await page.route("**/api-rust/**", (route) => (down ? route.fulfill({ status: 502, body: "{}" }) : route.fallback()));
+  await page.route("/two/**", (route) => (down ? route.fulfill({ status: 502, body: "{}" }) : route.fallback()));
   await page.goto("/");
   const dialog = await openLevel(page, /Hard/);
   const engine = dialog.getByLabel("Algorithm");
@@ -1073,7 +1142,7 @@ test("several servers: one that is down does not block the other", async ({ page
 test("several servers: a level whose server is down stays on it and says so", async ({ page }) => {
   const { python } = await stubTwoServers(page);
   let down = true;
-  await page.route("**/api-rust/**", (route) => (down ? route.fulfill({ status: 502, body: "{}" }) : route.fallback()));
+  await page.route("/two/**", (route) => (down ? route.fulfill({ status: 502, body: "{}" }) : route.fallback()));
   await page.goto("/");
   await page.evaluate(() =>
     localStorage.setItem(
@@ -1118,7 +1187,7 @@ test("a single named server: looks as before, but a change is saved with its ser
   await page.route("**/config.json", (route) =>
     route.fulfill({
       json: {
-        apis: [{ id: "python", label: "Python", base: "/api" }],
+        apis: [{ id: "python", label: "Python", base: "/" }],
         defaultLevel: "hard",
         levels: [{ id: "hard", brain: "alphabeta", overrides: {}, typicalSeconds: 0 }],
       },
@@ -2029,8 +2098,8 @@ test("save: each engine's settings and build, as its server says them with a mov
     settings: { depth: 6, lmr: true, time_limit_s: 10 },
     engine: { name: "gomoku-rs", version: "0.1.0", revision: "0123abc" },
   };
-  await page.route("**/api-rust/v1/move", (route) =>
-    route.fulfill({ json: { move: { row: 9, col: 9, position: "" }, brain: "alphabeta", diagnostics: null, ...rust } }),
+  await page.route("/two/v1/move", (route) =>
+    route.fulfill({ json: { move: { row: 9, col: 9, position: "" }, brain: "alphabeta", ...rust } }),
   );
   await page.goto("/");
   const levels = await openLevel(page, /Hard/);
@@ -2046,12 +2115,11 @@ test("save: each engine's settings and build, as its server says them with a mov
   await expect(moveItems(page).nth(1)).toBeVisible();
 
   const { players } = JSON.parse((await saveGame(page)).text);
-  // This stub is a server from before the replies named the build: only what the level changes.
   expect(players[0]).toEqual({
     stone: 1,
     provider: "alphabeta",
     settings: { depth: 2, level: "Medium", level_id: "medium", server: "Python" },
-    engine: null,
+    engine: STUB_ENGINE,
   });
   expect(players[1]).toEqual({
     stone: 2,
@@ -2067,12 +2135,12 @@ test("save: a level edited while the engine thinks does not change who played th
   const edited = new Promise<void>((resolve) => {
     answer = resolve;
   });
-  await page.route("**/api/v1/move", async (route) => {
+  await page.route("/v1/move", async (route) => {
     await edited;
-    await route.fulfill({ json: { move: { row: 0, col: 0, position: "" }, brain: "alphabeta", diagnostics: null } });
+    await route.fulfill({ json: { move: { row: 0, col: 0, position: "" }, brain: "alphabeta" } });
   });
   await startGame(page, "Human", "Computer");
-  const asked = page.waitForRequest("**/api/v1/move");
+  const asked = page.waitForRequest("/v1/move");
   await tap(page, 7, 7);
   await asked;
   const levels = await openLevel(page, /Hard/);
@@ -2091,7 +2159,7 @@ test("save: a level edited while the engine thinks does not change who played th
 });
 
 test("save: also while the engine's server is down", async ({ page }) => {
-  await page.route("**/api/v1/move", (route) => route.fulfill({ status: 502, body: "{}" }));
+  await page.route("/v1/move", (route) => route.fulfill({ status: 502, body: "{}" }));
   await startGame(page, "Human", "Computer");
   await tap(page, 7, 7);
   await expect(bar(page, "white").getByRole("button", { name: "Retry" })).toBeVisible();
@@ -2133,7 +2201,7 @@ const FILE_ENGINE = { name: "gomoku", version: "0.9.0", revision: "4438862c0a9f6
 /** The Python server's answers about `threat`: `check` is the reply to the question about a file's settings. */
 async function stubThreat(page: Page, check: { status?: number; json: object }) {
   const asked: unknown[] = [];
-  await page.route("**/api/v1/brains/threat/settings", async (route) => {
+  await page.route("/v1/brains/threat/settings", async (route) => {
     const known = { name: "threat", type: "threat", settings: FILE_SETTINGS, engine: FILE_ENGINE };
     if (route.request().method() === "GET") return route.fulfill({ json: known });
     asked.push(route.request().postDataJSON());
@@ -2180,8 +2248,7 @@ test("play on: the engine of the file goes on with its settings, those added sin
   expect(requests).toMatchObject([{ side_to_move: 2, brain: "threat", brain_overrides: settings }]);
   await expect(playerName(page, "white")).toHaveText("Computer · My Master");
   const { players } = JSON.parse((await saveGame(page)).text);
-  // This stub's moves do not name the build: the settings asked for.
-  expect(players[1].settings).toEqual({ ...settings, level: "My Master", level_id: "own-gone", server: "Python" });
+  expect(players[1].settings).toEqual({ ...settings, level: "My Master", level_id: "own-gone", server: "Rust" });
 });
 
 test("play on: opening focuses the title, not a player", async ({ page }) => {
@@ -2198,8 +2265,8 @@ test("play on: the same engine as in the file needs no note", async ({ page }) =
 
 test("play on: a setting that is gone is named and Start waits for a choice", async ({ page }) => {
   const requests = await stubEngine(page, [[0, 0]]);
-  const detail = { error: "invalid_brain_overrides", message: "", fields: ["depth", "old_knob"] };
-  await stubThreat(page, { status: 422, json: { detail } });
+  const { status, body } = settingsRefused;
+  await stubThreat(page, { status, json: { ...body, fields: ["depth", "old_knob"] } });
   const text = savedGame({ settings: { depth: 99, old_knob: "x".repeat(300) } });
   const { dialog, white, note, start } = await openPlayOn(page, text);
   await expect(note).toContainText("No longer fits: depth: 99, old_knob: xxx");
@@ -2218,7 +2285,7 @@ test("play on: a setting that is gone is named and Start waits for a choice", as
 });
 
 test("play on: an engine that no server has any more is named", async ({ page }) => {
-  await page.route(/\/api(-rust)?\/v1\/brains\//, (route) => route.fulfill({ status: 404, json: { detail: {} } }));
+  await page.route("/v1/brains/**", (route) => route.fulfill({ status: 404, json: unknownBrain.body }));
   const { note, start } = await openPlayOn(page, savedGame());
   await expect(note).toContainText("No server has the engine threat (gomoku) any more");
   await expect(start).toBeDisabled();
@@ -2231,7 +2298,7 @@ test("play on: a file without full settings leaves the choice to the user", asyn
 });
 
 test("play on: with the server down it says so, and Retry asks again", async ({ page }) => {
-  await page.route("**/api/v1/brains/**", (route) => route.fulfill({ status: 502, body: "{}" }));
+  await page.route("/v1/brains/**", (route) => route.fulfill({ status: 502, body: "{}" }));
   const { white, note, start } = await openPlayOn(page, savedGame());
   await expect(note).toContainText("could not be checked");
   await expect(start).toBeDisabled();
@@ -2247,14 +2314,13 @@ test("play on: with the server down it says so, and Retry asks again", async ({ 
 
 test("play on: a server that refuses the settings during the game: another player can go on", async ({ page }) => {
   await stubThreat(page, { json: {} });
-  const refused = { error: "invalid_brain_overrides", message: "" };
-  await page.route("**/api/v1/move", (route) => route.fulfill({ status: 422, json: { detail: refused } }));
+  await page.route("/v1/move", (route) => route.fulfill({ status: 422, json: settingsRefused.body }));
   const { start } = await openPlayOn(page, savedGame());
   await start.click();
   await expect(bar(page, "white")).toContainText("no longer accepts this engine's settings");
 
   // The server was updated: now the check says what is wrong.
-  await stubThreat(page, { status: 422, json: { detail: { ...refused, fields: ["depth"] } } });
+  await stubThreat(page, { status: 422, json: settingsRefused.body });
   await stubEngine(page, [[0, 0]]);
   await bar(page, "white").getByRole("button", { name: "Choose another player" }).click();
   const dialog = page.getByRole("dialog");

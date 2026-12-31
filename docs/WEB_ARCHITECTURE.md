@@ -1,7 +1,7 @@
 # Web architecture
 
-How the page of the Gomoku website is built.  The servers it asks for moves
-are in [gomoku](https://github.com/dominik-skorka/gomoku) (Python) and [gomoku-rs](https://github.com/dominik-skorka/gomoku-rs) (Rust).  How all parts
+How the page of the Gomoku website is built.  The server it asks for moves
+is in [gomoku-rs](https://github.com/dominik-skorka/gomoku-rs) (Rust).  How all parts
 run together (containers, edge proxy, operating, and the decisions ADR-3,
 ADR-5 and ADR-6) is described in
 [ARCHITECTURE.md of gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy/blob/main/docs/ARCHITECTURE.md).
@@ -10,7 +10,7 @@ ADR-5 and ADR-6) is described in
 
 | Goal | How it is met |
 |---|---|
-| Replaceable alone | The page is one image, built, upgraded and restarted without the servers |
+| Replaceable alone | The page is one image, built, upgraded and restarted without the server |
 | Survives failures | The game is in the browser, so a server can restart during it; one that is down only hides its engines |
 | Modern look on phone, tablet and laptop | React SPA, responsive layout, SVG board, light/dark theme |
 | Versioned | The version of the website in the footer; `package.json` version and Git commit in `/version.json`; "About" shows every component |
@@ -26,20 +26,17 @@ flowchart LR
   subgraph Host["docker compose"]
     E["edge<br/>Caddy: TLS, routing,<br/>load balancing"]
     W["web<br/>Caddy: static files"]
-    A1["api #1<br/>FastAPI + brains"]
-    A2["api #N"]
-    R["api-rust<br/>gomoku-rs: axum + brains"]
+    R["api-rust #1<br/>gomoku-rs: axum + brains"]
+    R2["api-rust #N"]
     H["autoheal"]
   end
   UI -- "HTTPS /" --> E
-  UI -- "HTTPS /api/v1/move<br/>/api-rust/v1/move" --> E
+  UI -- "HTTPS /v1/move" --> E
   E -- "/*" --> W
-  E -- "/api/* (prefix stripped)" --> A1
-  E -.-> A2
-  E -- "/api-rust/* (prefix stripped)" --> R
-  H -. "restart if unhealthy" .-> A1
+  E -- "/v1/*" --> R
+  E -.-> R2
+  H -. "restart if unhealthy" .-> R
   H -.-> W
-  H -.-> R
 ```
 
 The page is a React 19 single-page application (Vite 8, TypeScript 6,
@@ -85,8 +82,7 @@ nightly version ends in `-nightly.`, its day and its time in Warsaw,
 snapshot version, made on demand, is `0.6.0-snapshot.20261229T1005`.  A
 component has the name that its server gives in `engine`, and version
 `0.0.0` before its first release.  "0.1.0 +12" is twelve commits after
-0.1.0.  Components are compared by commit, because the Python server writes a
-pre-release in its own way (`0.6.0b1` for `0.6.0-beta.1`) and a development
+0.1.0.  Components are compared by commit, because a development
 build does not know how far it is from a release.  The page has only the first 12
 characters of its own commit, so a shorter commit than that counts as
 different.  A missing manifest is answered with the page itself; that, or a
@@ -152,7 +148,7 @@ sequenceDiagram
   participant A as api replica
   U->>B: taps a point
   B->>B: place stone, check five-in-a-row
-  B->>E: POST /api/v1/move {board, side_to_move, brain}
+  B->>E: POST /v1/move {board, side_to_move, brain}
   E->>A: POST /v1/move (least-connections replica)
   A->>A: brain.get_move() in a worker thread
   A-->>E: 200 {move, settings, engine} + X-Request-ID, API-Version
@@ -261,9 +257,9 @@ settings, so the page repeats no rule of any engine:
 | All settings accepted, same commit | "As in the file" is chosen |
 | All accepted, another commit or one not known exactly | The same, with a note that the engine may have changed.  The commit changes with every merge, so requiring the same would leave no old file to play on |
 | Settings the file lacks, or values the server limits (its time cap) | The same, and the note lists them with the server's values |
-| A setting is unknown or its value not allowed; no server has the engine | The note says which; the user chooses a level |
+| A setting is unknown or its value not allowed (`invalid_brain_overrides`); no server has the engine (`unknown_brain`) | The note says which; the user chooses a level |
 | The file does not hold all settings (`engine` is `null`) | The same |
-| A server does not answer, or is too old to be asked | Retry, or a level |
+| A server does not answer, or answers with another error | Retry, or a level |
 
 Settings are taken whole or not at all, and no level stands in for the
 engine silently: Start waits for a choice.  From then on the engine plays
@@ -378,9 +374,11 @@ API does not publish them, so clients never learn the server's paths.
 ### ADR-8: Several API servers, chosen per level
 
 **Context.** The Rust port ([gomoku-rs](https://github.com/dominik-skorka/gomoku-rs))
-serves the same `v1` API.  Players should be able to pick engines from both
-servers, also against each other in one game ([gomoku#242](https://github.com/dominik-skorka/gomoku/issues/242)).  The
-shipped `config.json` lists both ([gomoku#244](https://github.com/dominik-skorka/gomoku/issues/244)).
+served the same `v1` API as the Python server.  Players should be able to pick
+engines from both, also against each other in one game
+([gomoku#242](https://github.com/dominik-skorka/gomoku/issues/242)).  Since then the website has only
+the Rust server ([gomoku-deploy#97](https://github.com/dominik-skorka/gomoku-deploy/issues/97)), and
+the shipped `config.json` lists only that one; the page can still use several.
 
 **Decision.** `config.json` may list several servers in `apis` instead of
 the one `apiBase`; a level names its server in `api`, and without it plays
@@ -389,16 +387,18 @@ on the first:
 ```json
 {
   "apis": [
-    { "id": "python", "label": "Python", "base": "/api" },
-    { "id": "rust", "label": "Rust", "base": "/api-rust" }
+    { "id": "rust", "label": "Rust", "base": "/" },
+    { "id": "other", "label": "Other", "base": "/other" }
   ],
   "defaultLevel": "hard",
   "levels": [
-    { "id": "medium", "api": "rust", "brain": "alphabeta", "overrides": {}, "typicalSeconds": 1 },
+    { "id": "medium", "api": "other", "brain": "alphabeta", "overrides": {}, "typicalSeconds": 1 },
     { "id": "hard", "brain": "alphabeta", "overrides": {}, "typicalSeconds": 1 }
   ]
 }
 ```
+
+`base` is what stands before `/v1`; `/` is the page's own origin.
 
 The level editor groups the algorithms by server and reads schemas and
 values from the level's own server.  Every move goes to the server of the
@@ -412,14 +412,13 @@ With one server nothing looks different.
 
 | Option | Why not |
 |---|---|
-| Choose the server per colour in the New game dialog | A level edited for one server may not exist on the other (`mcts` is Python only), and its parameters would be edited against one server's defaults |
+| Choose the server per colour in the New game dialog | A level edited for one server may not exist on the other, and its parameters would be edited against one server's defaults |
 | A gateway that merges both servers' engines into one list | A new service, and engine names would need a prefix that the API does not know |
 | Fall back to the other server when one is down | The game would continue with another engine unnoticed |
 
 **Consequences.**
 
-- A duel of the same engine needs two levels, e.g. Medium on Rust and Hard
-  on Python.
+- A duel of the same engine needs two levels, one on each server.
 - A server that is down only hides its own engines; a level on it keeps its
   server and shows the error with Retry.
 - Choosing another engine or server clears the level's parameters, because
@@ -428,8 +427,7 @@ With one server nothing looks different.
   does not move it.  One saved under `apiBase` names none and plays on the
   first server.  A change for a server that `config.json` no longer lists is
   ignored.
-- The TypeScript types come from the Python server's OpenAPI document
-  (ADR-4).  The other server has to stay compatible with it.
+- Every server has to follow the contract of gomoku-rs (ADR-4).
 
 **Validation.** `e2e/game.spec.ts` ("several servers"): a stub per
 server, each with its own values; `config.test.ts` and `levels.test.ts` for
@@ -446,16 +444,20 @@ an image tag.  React was chosen over Svelte for the size of its ecosystem.
 
 ### ADR-4: TypeScript types generated from OpenAPI
 
-**Decision.** `openapi/v1.json` is exported from the running code of the
-Python API (`scripts/export_openapi.py` in `gomoku`), and
+**Decision.** `openapi/v1.json` is a copy of the OpenAPI document of
+[gomoku-rs](https://github.com/dominik-skorka/gomoku-rs), whose tests compare it with the server, and
 `src/api/schema.d.ts` is generated from it.  CI fails if the types are stale.
 
 **Why.** An incompatible API change then breaks the build of the page, not
-the game in production.  The API's own contract test
-(`test_api_contract.py` in `gomoku`) already forbids breaking changes inside
-`v1`.
+the game in production.  Clients for phones are generated from the same
+document, so the page is the first to notice what is wrong with it.
 
-**Limit.** Since the page has its own repository, `openapi/v1.json` is a
-copy that is updated by hand.  CI of
+**Errors.**  An error of the server has a `code` for programs
+(`application/problem+json`), and the page goes by that (`problemOf` in
+`src/api/client.ts`).  A proxy in front of the server answers in its own form:
+without a `code`, or with one that the page does not know, the status decides.
+So a 404 means "this server lacks the engine" only with `unknown_brain`.
+
+**Limit.** `openapi/v1.json` is updated by hand.  CI of
 [gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy) compares it
-with both running servers (`scripts/check_contract.sh`).
+with the running server (`scripts/check_contract.sh`).
