@@ -180,7 +180,7 @@
     },
     "medium": {
       "label": "Średni",
-      "description": "Alfa-beta, głębokość 2"
+      "description": "Alfa-beta, jeden ruch naprzód"
     },
     "hard": {
       "label": "Trudny",
