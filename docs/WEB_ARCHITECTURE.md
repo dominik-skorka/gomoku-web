@@ -215,8 +215,9 @@ the same game with the colours swapped; it does not change what "New game"
 offers.  The window comes 0.8 s after the last move, so that the winning line
 is seen first, and waits for another dialog to close.  A loaded game opens
 none.  Screen readers hear the result from the status line
-(`data-testid="game-status"`), so the window is only called "Game over"; the
-browser check of `gomoku-deploy` reads that line too.
+(`data-testid="game-status"`), so the window is only called "Game over"; if
+another dialog hid that line when the game ended, the result describes the
+window.  The browser check of `gomoku-deploy` reads that line too.
 
 **Saving and loading** (`src/game/recording.ts`) use the recording
 format of the CLIs

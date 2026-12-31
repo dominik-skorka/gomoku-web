@@ -2,6 +2,9 @@ import { clsx } from "clsx";
 import type { ComponentProps, ReactNode } from "react";
 import { t } from "../lib/i18n";
 
+/** How long after a click opened or closed a dialog the next one can still be the second of a double click. */
+export const DOUBLE_CLICK_MS = 500;
+
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
 /** The look of a button, also for a link. */

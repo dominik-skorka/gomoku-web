@@ -18,7 +18,7 @@ function Side({ state, player }: { state: GameState; player: Player }) {
       <div className={clsx("rounded-2xl p-1 ring-3", won ? "ring-accent" : "ring-transparent")}>
         <Avatar player={player} engine={isEngine} large />
       </div>
-      <p className="mt-2 text-sm font-semibold wrap-anywhere">{name}</p>
+      <p className="mt-2 text-sm font-semibold wrap-anywhere">{isEngine ? `${t.engineKind} · ${name}` : name}</p>
       <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
         <StoneIcon stone={player} className="size-3" />
         {colourName(player)}
@@ -35,17 +35,20 @@ function Side({ state, player }: { state: GameState; player: Player }) {
 /**
  * The end of a game: who won and how, who played whom, and what to do next.
  *
- * Its name is only "Game over": screen readers have just heard the result from
- * the page's status line, so opening does not read it out again.
+ * Its name is only "Game over": screen readers have usually just heard the
+ * result from the page's status line.  If not (`heard`), it describes the window.
  */
 export function ResultDialog({
   open,
+  heard,
   state,
   onRematch,
   onNewGame,
   onClose,
 }: {
   open: boolean;
+  /** Screen readers could hear the result when the game ended. */
+  heard: boolean;
   state: GameState;
   /** The same game with the colours swapped. */
   onRematch: () => void;
@@ -82,18 +85,19 @@ export function ResultDialog({
       onClick={(e) => e.target === ref.current && onClose()}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
       aria-label={t.gameOver}
+      aria-describedby={heard ? undefined : "result-text"}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[min(100vw-2rem,24rem)] rounded-3xl border border-line bg-surface-strong p-0 text-fg shadow-2xl outline-none"
     >
       {result && (
         <div className="flex flex-col gap-6 p-5 text-center sm:p-6">
-          <div>
+          <div id="result-text">
             <h2 className="text-3xl font-extrabold tracking-tight">{result.title}</h2>
             <p className="mt-1 text-sm font-semibold text-muted">{result.reason}</p>
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2">
             <Side state={state} player={BLACK} />
             <span aria-hidden="true" className="mt-5 text-xl font-extrabold text-muted italic">
-              vs
+              {t.versus}
             </span>
             <Side state={state} player={WHITE} />
           </div>

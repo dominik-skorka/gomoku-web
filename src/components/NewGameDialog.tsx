@@ -6,12 +6,9 @@ import { BLACK, type Player, WHITE } from "../game/rules";
 import type { GameSettings, PlayerKind, RecordedPlayer, SideSettings } from "../game/state";
 import { apiServers } from "../lib/config";
 import { t } from "../lib/i18n";
-import { Button, StoneIcon } from "./ui";
+import { Button, DOUBLE_CLICK_MS, StoneIcon } from "./ui";
 
 const SIZES = [13, 15, 19] as const;
-
-/** How long after opening a click can still be the second of a double click on what opened the dialog. */
-const DOUBLE_CLICK_MS = 500;
 
 interface Props {
   open: boolean;

@@ -15,7 +15,7 @@ import { ReportDialog } from "./components/ReportDialog";
 import { ResignDialog } from "./components/ResignDialog";
 import { ResultDialog } from "./components/ResultDialog";
 import { SiteVersion } from "./components/SiteVersion";
-import { Button, Card, linkClass, NewTabIcon } from "./components/ui";
+import { Button, Card, DOUBLE_CLICK_MS, linkClass, NewTabIcon } from "./components/ui";
 import { COLORS, type DefragAction, kindAt } from "./defrag/defrag";
 import { useDefrag, useIdle } from "./defrag/useDefrag";
 import { levelById, serverOf } from "./game/levels";
@@ -155,10 +155,13 @@ export function App({ script }: { script: string }) {
   // The result of a game that ended here.  Not of a loaded one: its result
   // belongs to its last move, and a window would stop whoever steps through it.
   const [resultDue, setResultDue] = useState(false);
+  // An open dialog hides the page, and so its status line, from screen readers.
+  const [resultHeard, setResultHeard] = useState(true);
   const { outcome, replay: fromFile } = state;
   useEffect(() => {
     setResultDue(false);
     if (outcome === null || fromFile !== null) return;
+    setResultHeard(document.querySelector("dialog[open]") === null);
     const timer = setTimeout(() => setResultDue(true), RESULT_DELAY_MS);
     return () => clearTimeout(timer);
   }, [outcome, fromFile]);
@@ -273,9 +276,16 @@ export function App({ script }: { script: string }) {
   );
 
   // The same players with the other colours.  "New game" keeps offering what was chosen there.
+  const rematchAt = useRef(Number.NEGATIVE_INFINITY);
   const rematch = () => {
+    rematchAt.current = performance.now();
     const { black, white } = state.settings;
     newGame({ ...state.settings, black: white, white: black });
+  };
+
+  // "Rematch" uncovers the board: the second click of a double click must not play there.
+  const playCell = (cell: Cell) => {
+    if (performance.now() - rematchAt.current > DOUBLE_CLICK_MS) play(cell);
   };
 
   const loadFile = useCallback(
@@ -379,7 +389,7 @@ export function App({ script }: { script: string }) {
                 last={last}
                 winLine={winLine}
                 hint={viewing ? null : hint}
-                onPlay={play}
+                onPlay={playCell}
                 // Else the page seems to hang for who clicks the board first.
                 onStart={state.started ? null : controls.onNewGame}
                 paint={paint}
@@ -444,6 +454,7 @@ export function App({ script }: { script: string }) {
       {/* Before "New game": it has to close, and give the focus back, before that opens. */}
       <ResultDialog
         open={resultOpen}
+        heard={resultHeard}
         state={state}
         onRematch={rematch}
         onNewGame={() => {

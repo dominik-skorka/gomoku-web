@@ -1538,11 +1538,12 @@ test("game over: says who won, how, and who played whom; Show board returns to t
   await expect(dialog.getByRole("heading")).toHaveText("You won!");
   await expect(dialog).toContainText("Five in a row");
   await expect(dialog.getByTestId("result-black")).toHaveText("YouBlackWins");
-  await expect(dialog.getByTestId("result-white")).toHaveText("HardWhite");
+  await expect(dialog.getByTestId("result-white")).toHaveText("Computer · HardWhite");
   // Nothing that Enter would press.
   await expect(dialog).toBeFocused();
   // The one live region said the result; the name of the window does not repeat it.
   await expect(status(page)).toHaveText("You won!");
+  await expect(dialog).toHaveAccessibleDescription("");
   await showBoard(page);
   await expect(page.getByTestId("winning-stone")).toHaveCount(5);
   await expect(moveItems(page)).toHaveCount(9);
@@ -1571,6 +1572,8 @@ test("game over: Rematch swaps the colours, New game opens its window with the l
   expect(requests.at(-1)).toMatchObject({ side_to_move: 1 });
   await expect(status(page)).toHaveText("Your move");
 
+  // Right after "Rematch" a click counts as the second of a double click.
+  await page.waitForTimeout(600);
   await tap(page, 7, 7);
   await expect(moveItems(page)).toHaveCount(3);
   await page.getByRole("button", { name: "Resign" }).filter({ visible: true }).click();
@@ -1599,6 +1602,59 @@ test("game over: a game that ends behind another window waits for it to close", 
   await expect(gameOver(page)).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(gameOver(page).getByRole("heading")).toHaveText("Black wins");
+  // The status line was hidden from screen readers when the game ended.
+  await expect(gameOver(page)).toHaveAccessibleDescription(/^Black wins\s*Five in a row$/);
+});
+
+test("game over: a double click or a held Enter on Rematch does not play in the new game", async ({ page }) => {
+  await stubEngine(page, [
+    [0, 0],
+    [0, 2],
+    [0, 4],
+  ]);
+  // The human has White, so after a rematch Black: the board waits for a move at once.
+  await startGame(page, "Computer", "Human");
+  const rematch = gameOver(page).getByRole("button", { name: "Rematch" });
+  const resign = async () => {
+    await page.getByRole("button", { name: "Resign" }).filter({ visible: true }).click();
+    await page.getByRole("dialog", { name: "Resign the game?" }).getByRole("button", { name: "Resign" }).click();
+    await expect(rematch).toBeVisible();
+  };
+  await expect(moveItems(page)).toHaveCount(1);
+  await tap(page, 7, 7);
+  await expect(moveItems(page)).toHaveCount(3);
+  await resign();
+  await page.mouse.move(0, 0);
+  const box = await rematch.boundingBox();
+  if (!box) throw new Error("button not visible");
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(gameOver(page)).toBeHidden();
+  await expect(playerName(page, "black")).toHaveText("You");
+  await page.waitForTimeout(600);
+  await expect(moveItems(page)).toHaveCount(0);
+
+  // With the focus on the board, which gets it back when the window closes.
+  await tap(page, 7, 7);
+  await expect(moveItems(page)).toHaveCount(2);
+  await resign();
+  await gameOver(page).getByRole("button", { name: "Show board" }).click();
+  await startGame(page, "Computer", "Human");
+  await expect(moveItems(page)).toHaveCount(1);
+  await page.getByRole("application").focus();
+  await page.keyboard.press("Enter");
+  await expect(moveItems(page)).toHaveCount(3);
+  await resign();
+  await rematch.focus();
+  await page.keyboard.down("Enter");
+  await expect(gameOver(page)).toBeHidden();
+  await page.getByRole("application").focus();
+  await page.waitForTimeout(600);
+  await page.keyboard.down("Enter"); // a repeat: the key is still down
+  await page.waitForTimeout(200);
+  await expect(moveItems(page)).toHaveCount(0);
+  await page.keyboard.up("Enter");
+  await page.keyboard.press("Enter");
+  await expect(moveItems(page)).toHaveCount(2);
 });
 
 test.describe("game over: in Polish on a narrow, low phone", () => {

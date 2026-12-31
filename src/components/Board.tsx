@@ -122,7 +122,8 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null,
       onStart();
     } else if ((e.key === "Enter" || e.key === " ") && turn && isLegal(grid, cursor)) {
       e.preventDefault();
-      onPlay(cursor);
+      // A held key plays once, and not at all if it was pressed on what gave the board the focus.
+      if (!e.repeat) onPlay(cursor);
     }
   };
 
