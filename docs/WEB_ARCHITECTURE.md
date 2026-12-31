@@ -82,6 +82,7 @@ sources (`src/lib/useVersions.ts`), each asked whenever the dialog opens:
 `version` may end in `-dev`, and `date` is `null`, between releases.  A
 nightly version ends in `-nightly.`, its day and its time in Warsaw,
 `0.5.0-nightly.20261229T2213`; the time may be missing.  A
+snapshot version, made on demand, is `0.6.0-snapshot.20261229T1005`.  A
 component has the name that its server gives in `engine`, and version
 `0.0.0` before its first release.  "0.1.0 +12" is twelve commits after
 0.1.0.  Components are compared by commit, because the Python server writes a
@@ -115,8 +116,8 @@ version.  The texts are short, for players, and plain text:
 
 The newest version comes first; the page keeps the order.  Each number leads
 to its release on GitHub, and the version of the manifest is marked.  English
-stands in for a missing language; the entry of a nightly version has only
-English.  Without the file, or with one that does not
+stands in for a missing language; the entry of a nightly or snapshot version
+has only English.  Without the file, or with one that does not
 have these fields, "About" has no tabs.
 
 A problem is reported on GitHub, in the form

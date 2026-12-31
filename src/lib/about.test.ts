@@ -27,12 +27,12 @@ describe("the manifest", () => {
     expect(manifest({}, { version: "0.1.0-dev", date: null })).toMatchObject({ version: "0.1.0-dev", date: null });
   });
 
-  it.each(["0.5.0-nightly.20261229T2213", "0.5.0-nightly.20261229"])(
-    "may be that of the nightly version %s",
+  it.each(["0.5.0-nightly.20261229T2213", "0.5.0-nightly.20261229", "0.6.0-snapshot.20261229T1005"])(
+    "may be that of the test version %s",
     (version) => {
-      const nightly = manifest({}, { version, date: "2026-12-29" });
-      expect(nightly).toMatchObject({ version, date: "2026-12-29" });
-      expect(releaseUrl(nightly)).toBe(`https://github.com/dominik-skorka/gomoku-deploy/releases/tag/v${version}`);
+      const test = manifest({}, { version, date: "2026-12-29" });
+      expect(test).toMatchObject({ version, date: "2026-12-29" });
+      expect(releaseUrl(test)).toBe(`https://github.com/dominik-skorka/gomoku-deploy/releases/tag/v${version}`);
     },
   );
 
@@ -48,6 +48,10 @@ describe("the manifest", () => {
     ["a nightly version with a longer time", JSON.stringify(file({}, { version: "0.5.0-nightly.20261229T22130" }))],
     ["a nightly version with a small t", JSON.stringify(file({}, { version: "0.5.0-nightly.20261229t2213" }))],
     ["a component with a nightly version", JSON.stringify(file({ version: "0.5.0-nightly.20261229" }))],
+    ["a snapshot version without a time", JSON.stringify(file({}, { version: "0.6.0-snapshot.20261229" }))],
+    ["a snapshot version with an hour only", JSON.stringify(file({}, { version: "0.6.0-snapshot.20261229T10" }))],
+    ["a snapshot version with a number", JSON.stringify(file({}, { version: "0.6.0-snapshot.1" }))],
+    ["a component with a snapshot version", JSON.stringify(file({ version: "0.6.0-snapshot.20261229T1005" }))],
     ["a date that is none", JSON.stringify(file({}, { date: "soon" }))],
     ["a component without a commit", JSON.stringify(file({ revision: "main" }))],
     ["a component whose version is none", JSON.stringify(file({ version: "1" }))],
