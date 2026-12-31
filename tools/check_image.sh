@@ -62,3 +62,11 @@ if [ -z "$entry" ] || [[ $page != *"src=\"$entry\""* ]]; then
   exit 1
 fi
 echo "ok    entry $entry"
+# The icon on the home screen of an iPhone.  A missing file is answered with the page.
+icon=$(sed -n 's/.*rel="apple-touch-icon" href="\([^"]*\)".*/\1/p' <<<"$page")
+type=$(curl --silent --show-error --fail --max-time 5 --output /dev/null --write-out '%{content_type}' "http://$address$icon")
+if [ -z "$icon" ] || [ "$type" != image/png ]; then
+  echo "FAILED: the page has no apple-touch-icon that is a PNG: '$icon', $type" >&2
+  exit 1
+fi
+echo "ok    $icon"
