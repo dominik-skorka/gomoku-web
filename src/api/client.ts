@@ -97,9 +97,10 @@ export async function requestMove(
 
 function kindOf(code: string | undefined, status: number): ApiErrorKind {
   switch (code) {
+    // Both say in Retry-After when to ask again.
     case "rate_limit_exceeded":
-      return "rate_limited";
     case "server_busy":
+      return "rate_limited";
     case "internal_error":
       return "unavailable";
     default:

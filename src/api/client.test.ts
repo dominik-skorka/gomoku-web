@@ -37,9 +37,13 @@ describe("a move request", () => {
     await expect(answer(rateLimited)).rejects.toMatchObject({ kind: "rate_limited", status: 429, retryAfterS: 60 });
   });
 
+  it("says how long to wait when the server has no place for a search", async () => {
+    const busy = { ...problem(429, "server_busy"), headers: { "Retry-After": "5" } };
+    await expect(answer(busy)).rejects.toMatchObject({ kind: "rate_limited", status: 429, retryAfterS: 5 });
+  });
+
   it.each<[string, Reply, ApiError["kind"]]>([
     ["refused settings", settingsRefused, "rejected"],
-    ["a server that has no time", problem(503, "server_busy"), "unavailable"],
     ["a code that the page does not know", problem(503, "new_code"), "unavailable"],
     ["a code that the page does not know, for a wrong request", problem(400, "new_code"), "rejected"],
     ["a proxy without the server", { status: 502, body: "<h1>Bad Gateway</h1>" }, "unavailable"],
