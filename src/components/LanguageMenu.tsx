@@ -141,11 +141,14 @@ export function LanguageMenu() {
                 aria-checked={choice === value}
                 tabIndex={-1}
                 lang={value ?? undefined}
+                // The mouse moves the focus, so that it and the arrow keys share one highlight.
+                // Only a movement: the entry under a mouse that rests must not take the focus.
+                onMouseMove={(e) => e.currentTarget.focus()}
                 onClick={() => void choose(value)}
                 className={clsx(
-                  "flex min-h-11 w-full items-center gap-1.5 rounded-xl px-3 text-left font-semibold hover:bg-surface",
+                  "flex min-h-11 w-full items-center gap-1.5 rounded-xl px-3 text-left font-semibold",
                   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
-                  choice === value && "bg-accent/10",
+                  choice === value ? "bg-accent/10 focus:bg-accent/25" : "focus:bg-fg/10",
                   loading === value && "svg-pulse",
                 )}
               >

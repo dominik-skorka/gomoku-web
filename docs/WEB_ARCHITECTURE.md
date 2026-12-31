@@ -285,6 +285,8 @@ reads at start-up:
 **Language.** The menu with the globe chooses the language; the choice is kept
 in the browser (`gomoku.lang`).  Without one, or after "As in the browser", the
 page takes the first language of the browser that it has, else English.
+In the open menu the entry with the focus is highlighted; the mouse moves the
+focus, as the arrow keys do.
 `LANGUAGES` in `src/lib/i18n.ts` lists the languages; a new one is an entry
 there and a file in `public/locales/`.  A change reads the file, replaces the
 texts and renders the page again without a reload, so a game, its clocks and a
