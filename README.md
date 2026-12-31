@@ -1,15 +1,15 @@
 # gomoku-web
 
 The browser game: React 19 + Vite 8 + TypeScript + Tailwind CSS 4. It keeps
-the game state itself and asks the API (`POST /api/v1/move`) for engine
+the game state itself and asks the API (`POST /v1/move`) for engine
 moves. Architecture and decisions: [docs/WEB_ARCHITECTURE.md](docs/WEB_ARCHITECTURE.md).
 
 Part of the [Gomoku project](https://github.com/dominik-skorka/gomoku-deploy): start there for
 the map of all repositories and the documentation of the whole.
 
-The engines are in two other repositories, [gomoku](https://github.com/dominik-skorka/gomoku) (Python) and
-[gomoku-rs](https://github.com/dominik-skorka/gomoku-rs) (Rust); both serve the same REST API. The whole site
-(this page, both servers and the proxy) is run by
+The engines and the REST API are in [gomoku-rs](https://github.com/dominik-skorka/gomoku-rs) (Rust), a port of
+[gomoku](https://github.com/dominik-skorka/gomoku) (Python). The whole site
+(this page, the server and the proxy) is run by
 [gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy). It starts
 the image that this repository's CI published for a pinned commit, so a change
 here reaches the website when that commit is moved there.
@@ -18,7 +18,7 @@ here reaches the website when that commit is moved there.
 
 ```bash
 pnpm install
-pnpm dev          # http://localhost:5173, proxies /api to 127.0.0.1:8000
+pnpm dev          # http://localhost:5173, proxies /v1 to 127.0.0.1:8001
 pnpm test         # unit tests (rules, game state, config, texts, levels)
 pnpm test:e2e     # browser tests (Playwright, stubbed API; desktop + phone)
 pnpm check        # Biome lint + format check, TypeScript
@@ -34,7 +34,7 @@ pnpm build        # static files in dist/
 | `src/api/`                  | Typed API client; `schema.d.ts` is generated (`pnpm gen:api`)                          |
 | `src/components/`           | Board (SVG), dialogs, panels                                                           |
 | `src/defrag/`               | Idle "disk defragmenter" easter egg on the start screen: simulation and its timers     |
-| `openapi/v1.json`           | API contract, exported by `gomoku` (see [API contract](#api-contract))                 |
+| `openapi/v1.json`           | API contract, a copy from `gomoku-rs` (see [API contract](#api-contract))              |
 
 `public/config/config.json` and `public/locales/*.json` are served with the
 page and read when it starts, so a deployment can change them without a
@@ -50,20 +50,13 @@ In Chrome and Edge the player chooses where a game is saved, and loading opens i
 that folder. In browsers without these dialogs (Firefox, Safari), and over plain
 HTTP, a game is saved as a download.
 
-## Two API servers
+## The API server
 
-The website uses the servers and levels of `config/config.json` in
-[gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy); the file here is
-the default, for development and for a deployment without its own.
-
-`public/config/config.json` lists two servers with the same API: the
-Python one and the Rust one. The level settings
-offer the algorithms of each, and two of them can play one game. For
-development run each in its own terminal:
-
-```bash
-uv run gomoku-api                                 # in gomoku, port 8000
-```
+The website uses the server and levels of `config/config.json` in
+[gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy); `public/config/config.json` here is
+the default, for development and for a deployment without its own. It names one
+server, on the page's own origin. For development run it in a terminal of its
+own:
 
 ```bash
 cargo run --release -p gomoku-api -- --port 8001  # in gomoku-rs
@@ -73,22 +66,24 @@ cargo run --release -p gomoku-api -- --port 8001  # in gomoku-rs
 pnpm dev                                          # here
 ```
 
-Without the Rust server everything else works; the level settings only say
-that it could not be reached. `API_TARGET` and `API_RUST_TARGET` name other
-addresses. A level plays on the first server unless it has an `api` with the id
-of another. See ADR-8 in
+`API_RUST_TARGET` names another address. A `config.json` can list several
+servers with this API: see ADR-8 in
 [docs/WEB_ARCHITECTURE.md](docs/WEB_ARCHITECTURE.md).
 
 ## API contract
 
-`openapi/v1.json` is the document of the Python API, the reference for both
-servers. When the API changes, export it in a checkout of `gomoku` beside this
-one, then generate the types:
+`openapi/v1.json` is a copy of the document of
+[gomoku-rs](https://github.com/dominik-skorka/gomoku-rs/blob/main/docs/API.md). When the API changes, copy it from a
+checkout beside this one, then generate the types:
 
 ```bash
-(cd ../gomoku && uv run python scripts/export_openapi.py ../gomoku-web/openapi/v1.json)
+cp ../gomoku-rs/crates/gomoku-api/src/openapi.json openapi/v1.json
 pnpm gen:api
 ```
+
+The files in `src/api/fixtures/` are replies of that server, for the tests:
+status, headers and body. When their form changes, ask a running server again
+instead of editing them.
 
 ## Docker
 
@@ -98,7 +93,7 @@ docker run --rm -p 127.0.0.1:8081:8080 gomoku-web   # http://localhost:8081
 ```
 
 The image only serves the page: a game of two humans works, and engines need
-a proxy that sends `/api` and `/api-rust` to the servers. Other levels or
+a proxy that sends `/v1` to the server. Other levels or
 texts are mounted over `/srv/config` and `/srv/locales`, as directories: a
 single mounted file keeps its old content after an editor replaces it. The
 container runs as user 1000, not as root; that user must be able to read them.

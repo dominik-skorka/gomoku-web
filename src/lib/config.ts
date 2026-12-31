@@ -10,13 +10,13 @@ import bundled from "../../public/config/config.json";
  * rebuilding.  The copy bundled at build time is the
  * fallback when the served file is missing or invalid.
  */
-/** One server with the Gomoku REST API, e.g. the Python or the Rust one. */
+/** One server with the Gomoku REST API, version `v1`. */
 export interface ApiConfig {
   /** Stable key: levels and saved settings name their server by it. */
   readonly id: string;
   /** Name shown to the player; a proper name, so not translated. */
   readonly label: string;
-  /** Base URL, e.g. `/api`. */
+  /** Base URL, before `/v1`: `/` for the page's own origin. */
   readonly base: string;
 }
 
@@ -143,7 +143,7 @@ export let config: AppConfig = bundledConfig;
 
 /** The API servers, the default one first.  `apiBase` stands for a single server without a name. */
 export function apiServers(): readonly ApiConfig[] {
-  return config.apis ?? [{ id: "default", label: "", base: config.apiBase ?? "/api" }];
+  return config.apis ?? [{ id: "default", label: "", base: config.apiBase ?? "/" }];
 }
 
 /** Read `/config.json`; if it is missing or invalid, say why and keep the bundled copy. */

@@ -1,4 +1,4 @@
-import { apiClient, type EngineBuild } from "../api/client";
+import { apiClient, type EngineBuild, problemOf } from "../api/client";
 import { type ApiConfig, apiServers } from "../lib/config";
 import type { Level } from "./levels";
 import type { RecordedPlayer } from "./state";
@@ -45,7 +45,7 @@ export type Fit =
   | { readonly kind: "refused"; readonly settings: readonly SettingValue[] }
   /** The file does not hold every setting. */
   | { readonly kind: "incomplete" }
-  /** A server that may have the engine does not answer, or is too old to be asked. */
+  /** A server that may have the engine does not answer, or something else answers. */
   | { readonly kind: "unchecked" };
 
 /** A server that does not answer must not keep the player waiting. */
@@ -124,12 +124,12 @@ type Answer = Found | { readonly server: ApiConfig; readonly kind: "lacks" | "si
 
 async function ask(server: ApiConfig, name: string, outer: AbortSignal | undefined): Promise<Answer> {
   try {
-    const { data, response } = await limited(outer, (signal) =>
+    const { data, error } = await limited(outer, (signal) =>
       apiClient(server.base).GET("/v1/brains/{name}/settings", { params: { path: { name } }, signal }),
     );
-    if (response.status === 404) return { server, kind: "lacks" };
-    // A server from before #256 names no engine.
-    if (!isGroup(data?.settings) || !isGroup(data.engine)) return { server, kind: "silent" };
+    // Any other 404 is from a proxy, not from the server.
+    if (problemOf(error).code === "unknown_brain") return { server, kind: "lacks" };
+    if (!data) return { server, kind: "silent" };
     return { server, kind: "has", settings: data.settings, engine: data.engine };
   } catch {
     return { server, kind: "silent" };
@@ -157,19 +157,17 @@ export async function checkEngine(player: RecordedPlayer, signal?: AbortSignal):
 
   const { server } = found;
   try {
-    const { data, error, response } = await limited(signal, (s) =>
+    const { data, error } = await limited(signal, (s) =>
       apiClient(server.base).POST("/v1/brains/{name}/settings", {
         params: { path: { name: provider } },
         body: { brain_overrides: filled(settings, found.settings) },
         signal: s,
       }),
     );
-    if (response.status === 422) {
-      const fields = (error as { detail?: { fields?: unknown } } | undefined)?.detail?.fields;
-      const paths = Array.isArray(fields) ? fields.filter((f) => typeof f === "string") : [];
-      return { kind: "refused", settings: paths.map((path) => ({ path, value: valueAt(settings, path) })) };
-    }
-    if (!isGroup(data?.settings) || !isGroup(data.engine)) return { kind: "unchecked" };
+    const { code, fields } = problemOf(error);
+    if (code === "invalid_brain_overrides")
+      return { kind: "refused", settings: fields.map((path) => ({ path, value: valueAt(settings, path) })) };
+    if (!data) return { kind: "unchecked" };
     return {
       kind: "fits",
       engine: {

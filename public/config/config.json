@@ -1,8 +1,5 @@
 {
-  "apis": [
-    { "id": "python", "label": "Python", "base": "/api" },
-    { "id": "rust", "label": "Rust", "base": "/api-rust" }
-  ],
+  "apis": [{ "id": "rust", "label": "Rust", "base": "/" }],
   "defaultLevel": "hard",
   "idleDefragSeconds": 30,
   "levels": [

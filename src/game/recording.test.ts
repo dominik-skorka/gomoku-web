@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { EngineMove } from "../api/client";
 import cliPython from "./fixtures/cli-python.json?raw";
 import cliRust from "./fixtures/cli-rust.json?raw";
@@ -14,6 +14,12 @@ import {
   type LoadedGame,
   sideSettings,
 } from "./state";
+
+// The files in fixtures/ are of a website whose first server was the Python one.
+vi.mock("../lib/config", async (original) => ({
+  ...(await original<typeof import("../lib/config")>()),
+  apiServers: () => [{ id: "python", label: "Python", base: "/" }],
+}));
 
 const START = Date.UTC(2026, 11, 23, 20, 5, 9, 120);
 const human = { kind: "human", preset: "hard" } as const;

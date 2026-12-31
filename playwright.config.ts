@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * End-to-end tests of the UI against a stubbed API (each test answers
- * `/api/v1/move` itself), so they run without the Python server and are
+ * `/v1/move` itself), so they run without a server and are
  * deterministic.  The real API is covered by its own test suite.
  *
  *   pnpm test:e2e

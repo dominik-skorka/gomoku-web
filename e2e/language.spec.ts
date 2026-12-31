@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { paintedColour } from "./painted";
 
-test.beforeEach(({ page }) => page.route("**/api-rust/**", (route) => route.fulfill({ status: 502, body: "{}" })));
+test.beforeEach(({ page }) => page.route("/v1/**", (route) => route.fulfill({ status: 502, body: "{}" })));
 
 const menuButton = (page: Page) => page.getByRole("button", { name: /^(Language|Język): / });
 const item = (page: Page, name: string | RegExp) => page.getByRole("menuitemradio", { name, exact: true });
@@ -61,12 +61,12 @@ test("language: the menu changes every text; the choice survives a reload; back 
 test("language: a game in progress goes on, also while the computer thinks", async ({ page }) => {
   let answer = () => {};
   let requests = 0;
-  await page.route("**/api/v1/move", async (route) => {
+  await page.route("/v1/move", async (route) => {
     requests++;
     await new Promise<void>((resolve) => {
       answer = resolve;
     });
-    await route.fulfill({ json: { move: { row: 0, col: 0, position: "" }, brain: "stub", diagnostics: null } });
+    await route.fulfill({ json: { move: { row: 0, col: 0, position: "" }, brain: "stub" } });
   });
   await page.goto("/");
   await button(page, "New game").click();
@@ -157,8 +157,8 @@ test("language: texts that cannot be loaded change nothing, and the menu says so
 /** Starts a game of a human (Black) against the computer, and plays H8, A1. */
 async function startGame(page: Page) {
   let col = 0;
-  await page.route("**/api/v1/move", (route) =>
-    route.fulfill({ json: { move: { row: 0, col: col++, position: "" }, brain: "stub", diagnostics: null } }),
+  await page.route("/v1/move", (route) =>
+    route.fulfill({ json: { move: { row: 0, col: col++, position: "" }, brain: "stub" } }),
   );
   await page.goto("/");
   await button(page, "New game").click();

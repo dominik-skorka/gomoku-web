@@ -117,11 +117,7 @@ export async function readEngine(base: string): Promise<Running> {
       signal,
     });
     if (!data) return silent(response);
-    // A server from before the field does not send it.
-    const engine: unknown = data.engine;
-    return isRecord(engine) && [engine.name, engine.version, engine.revision].every((v) => typeof v === "string")
-      ? data.engine
-      : "unnamed";
+    return data.engine;
   } catch {
     return "unreachable";
   }

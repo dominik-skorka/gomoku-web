@@ -1,0 +1,13 @@
+{
+  "status": 404,
+  "headers": {
+    "Content-Type": "application/problem+json"
+  },
+  "body": {
+    "title": "Not Found",
+    "status": 404,
+    "detail": "unknown brain \"mcts\"",
+    "code": "unknown_brain",
+    "available": ["alphabeta", "minimax", "negamax", "random", "threat"]
+  }
+}

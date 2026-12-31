@@ -3,7 +3,7 @@ import bundled from "../../public/config/config.json";
 import { apiServers, config, loadConfig, parseConfig } from "./config";
 
 const good = {
-  apiBase: "/api",
+  apiBase: "/",
   defaultLevel: "a",
   levels: [
     { id: "a", brain: "negamax", overrides: { depth: 2 }, typicalSeconds: 0.5 },
@@ -68,8 +68,8 @@ describe("parseConfig", () => {
 
 describe("several API servers", () => {
   const apis = [
-    { id: "python", label: "Python", base: "/api" },
-    { id: "rust", label: "Rust", base: "/api-rust" },
+    { id: "python", label: "Python", base: "/" },
+    { id: "rust", label: "Rust", base: "/two" },
   ];
   const { apiBase: _, ...rest } = good;
   const [first, second] = good.levels;
@@ -113,7 +113,7 @@ describe("loadConfig", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await loadConfig(async () => new Response(JSON.stringify(good)));
     expect(config.defaultLevel).toBe("a");
-    await loadConfig(async () => new Response(JSON.stringify({ apiBase: "/api" })));
+    await loadConfig(async () => new Response(JSON.stringify({ apiBase: "/" })));
     expect(config.defaultLevel).toBe(bundled.defaultLevel);
     await loadConfig(async () => new Response("", { status: 404 }));
     expect(config.levels).toHaveLength(bundled.levels.length);

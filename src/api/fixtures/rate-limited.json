@@ -1,0 +1,13 @@
+{
+  "status": 429,
+  "headers": {
+    "Content-Type": "application/problem+json",
+    "Retry-After": "60"
+  },
+  "body": {
+    "title": "Too Many Requests",
+    "status": 429,
+    "detail": "too many requests, the limit is 2 per 1 minute",
+    "code": "rate_limit_exceeded"
+  }
+}

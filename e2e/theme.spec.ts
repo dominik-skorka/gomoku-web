@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
-test.beforeEach(({ context }) => context.route("**/api*/v1/**", (route) => route.fulfill({ status: 502, body: "{}" })));
+test.beforeEach(({ context }) => context.route("/v1/**", (route) => route.fulfill({ status: 502, body: "{}" })));
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).filter({ visible: true });
 

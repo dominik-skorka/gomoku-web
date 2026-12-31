@@ -153,7 +153,6 @@ describe("a server", () => {
     ["fails later", [brains, 503], "unreachable"],
     ["has had too many questions", [brains, 429], "unnamed"],
     ["does not know the question", [404], "unnamed"],
-    ["is too old to say it", [brains, { settings: {} }], "unnamed"],
     ["has no engine to ask about", [{ brains: [] }], "unnamed"],
   ])("%s", async (what, replies, expected) => {
     expect((await ask(`/${what.replaceAll(" ", "-")}`, ...replies)).running).toBe(expected);

@@ -4,7 +4,7 @@ import { paintedColour } from "./painted";
 test.skip(({ isMobile }) => isMobile, "a touch screen has no pointer that rests on a control");
 
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api*/v1/**", (route) => route.fulfill({ status: 502, body: "{}" }));
+  await page.route("/v1/**", (route) => route.fulfill({ status: 502, body: "{}" }));
 });
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true });
@@ -117,14 +117,14 @@ for (const colorScheme of ["light", "dark"] as const)
       await page.route("**/config.json", (route) =>
         route.fulfill({
           json: {
-            apiBase: "/api",
+            apiBase: "/",
             defaultLevel: "easy",
             levels: ["easy", "hard"].map((id) => ({ id, brain: "alphabeta", overrides: {}, typicalSeconds: 0 })),
           },
         }),
       );
-      await page.route("**/api/v1/brains", (route) => route.fulfill({ json: { brains } }));
-      await page.route("**/api/v1/brains/*/settings", (route) =>
+      await page.route("/v1/brains", (route) => route.fulfill({ json: { brains } }));
+      await page.route("/v1/brains/*/settings", (route) =>
         route.fulfill({ json: { name: "alphabeta", type: "alphabeta", settings: { depth: 4 } } }),
       );
       await page.goto("/");

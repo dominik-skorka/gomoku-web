@@ -1,0 +1,13 @@
+{
+  "status": 422,
+  "headers": {
+    "Content-Type": "application/problem+json"
+  },
+  "body": {
+    "title": "Unprocessable Entity",
+    "status": 422,
+    "detail": "brains.threat.depth: must be 1-10",
+    "code": "invalid_brain_overrides",
+    "fields": ["depth"]
+  }
+}
