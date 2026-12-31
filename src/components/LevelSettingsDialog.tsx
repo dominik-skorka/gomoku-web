@@ -283,7 +283,7 @@ function ParamInput({
       {changed ? (
         <button
           type="button"
-          className="grid size-7 place-items-center rounded-md text-muted hover:bg-surface hover:text-fg"
+          className="grid size-7 place-items-center rounded-md text-muted hover:bg-hover hover:text-fg"
           title={`${t.useServerValue}: ${format(server)}`}
           aria-label={`${name}: ${t.useServerValue}`}
           onClick={() => onChange(undefined)}
@@ -720,7 +720,9 @@ export function LevelSettingsDialog({ open, onClose }: { open: boolean; onClose:
                 className={clsx(
                   "max-w-full truncate rounded-lg border px-3 py-1.5 text-sm font-semibold transition",
                   "outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-strong",
-                  l.id === level?.id ? "border-accent bg-accent/10 ring-1 ring-accent" : "border-line hover:bg-surface",
+                  l.id === level?.id
+                    ? "border-accent bg-accent/10 ring-1 ring-accent hover:bg-accent/20"
+                    : "border-line hover:bg-hover",
                 )}
               >
                 {typed?.id === l.id ? typed.name : levelText(l).label}
@@ -739,7 +741,7 @@ export function LevelSettingsDialog({ open, onClose }: { open: boolean; onClose:
               type="button"
               onClick={() => add(level)}
               className={clsx(
-                "rounded-lg border border-dashed border-line px-3 py-1.5 text-sm font-semibold text-muted transition hover:bg-surface hover:text-fg",
+                "rounded-lg border border-dashed border-line px-3 py-1.5 text-sm font-semibold text-muted transition hover:bg-hover hover:text-fg",
                 "outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-strong",
               )}
             >

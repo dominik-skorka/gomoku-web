@@ -25,7 +25,7 @@ const option = (active: boolean) =>
   clsx(
     "flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition",
     "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
-    active ? "border-accent bg-accent/10 ring-1 ring-accent" : "border-line hover:bg-surface",
+    active ? "border-accent bg-accent/10 ring-1 ring-accent hover:bg-accent/20" : "border-line hover:bg-hover",
   );
 
 /** What tells a level apart besides its name: its think time or, if unknown, its engine. */

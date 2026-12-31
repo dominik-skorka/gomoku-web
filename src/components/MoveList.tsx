@@ -55,21 +55,21 @@ export function MoveList({
             onClick={() => onGo(i + 1)}
             aria-current={i === viewPly - 1 ? "step" : undefined}
             className={clsx(
-              "flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left transition",
+              "group flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left transition",
               "focus-visible:outline-2 focus-visible:outline-accent",
               i === viewPly - 1
-                ? "bg-accent/15 ring-1 ring-accent ring-inset"
+                ? "bg-accent/15 ring-1 ring-accent ring-inset hover:bg-accent/30"
                 : i % 2 === 0
-                  ? "bg-black/[0.03] hover:bg-black/[0.06] dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
-                  : "hover:bg-black/[0.04] dark:hover:bg-white/[0.04]",
-              i >= viewPly && "opacity-45",
+                  ? "bg-fg/[0.03] hover:bg-hover"
+                  : "hover:bg-hover",
+              i >= viewPly && "opacity-45 hover:opacity-100",
             )}
           >
-            <span className="w-6 text-right text-xs text-muted">{i + 1}.</span>
+            <span className="w-6 text-right text-xs text-muted group-hover:text-fg">{i + 1}.</span>
             <StoneIcon stone={m.stone} className="size-3" />
             <span className="font-medium">{positionLabel(m)}</span>
             {m.thinkMs !== undefined && (
-              <span className="ml-auto text-xs text-muted">{(m.thinkMs / 1000).toFixed(1)}s</span>
+              <span className="ml-auto text-xs text-muted group-hover:text-fg">{(m.thinkMs / 1000).toFixed(1)}s</span>
             )}
           </button>
         </li>

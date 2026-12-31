@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { paintedColour } from "./painted";
 
 test.beforeEach(({ page }) => page.route("**/api-rust/**", (route) => route.fulfill({ status: 502, body: "{}" })));
 
@@ -119,22 +120,7 @@ for (const colorScheme of ["light", "dark"] as const)
     await page.emulateMedia({ colorScheme });
     await page.goto("/");
     await menuButton(page).click();
-    /** The colour that is painted: of the entry over the menu, or of the menu alone. */
-    const painted = (name?: string | RegExp) =>
-      (name ? item(page, name) : page.getByRole("menu")).evaluate((e) => {
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 1;
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("no canvas");
-        const colours = [];
-        for (let at: Element | null = e; at; at = at.parentElement)
-          colours.unshift(getComputedStyle(at).backgroundColor);
-        for (const colour of colours) {
-          context.fillStyle = colour;
-          context.fillRect(0, 0, 1, 1);
-        }
-        return context.getImageData(0, 0, 1, 1).data.join();
-      });
+    const painted = (name?: string | RegExp) => paintedColour(name ? item(page, name) : page.getByRole("menu"));
     const chosen = /As in the browser/;
     for (const name of ["English", "Polski"]) {
       await item(page, name).hover();

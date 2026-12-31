@@ -14,9 +14,9 @@ export function buttonClass(variant: Variant = "secondary", icon = false, classN
     icon ? "w-10" : "px-4",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
     "disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.97]",
-    variant === "primary" && "bg-accent text-accent-fg shadow-sm hover:brightness-110",
-    variant === "secondary" && "border border-line bg-surface-strong hover:bg-surface",
-    variant === "ghost" && "hover:bg-surface",
+    variant === "primary" && "bg-accent text-accent-fg shadow-sm not-disabled:not-aria-disabled:hover:brightness-110",
+    variant === "secondary" && "border border-line bg-surface-strong not-disabled:not-aria-disabled:hover:bg-hover",
+    variant === "ghost" && "not-disabled:not-aria-disabled:hover:bg-hover",
     variant === "danger" && "bg-red-600 text-white shadow-sm hover:bg-red-700 dark:hover:bg-red-500",
     className,
   );
