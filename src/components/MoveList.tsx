@@ -58,10 +58,10 @@ export function MoveList({
               "flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left transition",
               "focus-visible:outline-2 focus-visible:outline-accent",
               i === viewPly - 1
-                ? "bg-accent/15 ring-1 ring-accent ring-inset"
+                ? "bg-accent/15 ring-1 ring-accent ring-inset hover:bg-accent/30"
                 : i % 2 === 0
-                  ? "bg-black/[0.03] hover:bg-black/[0.06] dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
-                  : "hover:bg-black/[0.04] dark:hover:bg-white/[0.04]",
+                  ? "bg-fg/[0.03] hover:bg-hover"
+                  : "hover:bg-hover",
               i >= viewPly && "opacity-45",
             )}
           >
