@@ -7,7 +7,7 @@ import {
   addOwnLevel,
   changeOwnLevel,
   deleteOwnLevel,
-  exportConfig,
+  exportLevels,
   type Level,
   levelChanges,
   levelText,
@@ -23,6 +23,7 @@ import {
 import { type ApiConfig, apiServers, config } from "../lib/config";
 import { downloadJson } from "../lib/download";
 import { t } from "../lib/i18n";
+import { shipped } from "../lib/shippedLevels";
 import { InfoTip } from "./InfoTip";
 import { Button } from "./ui";
 
@@ -603,17 +604,22 @@ function LevelEditor({
  * Difficulty levels editor: server, engine and parameters per level, from the
  * engines' settings schemas (GET /v1/brains of every server), and the player's
  * own levels: add, rename, delete.  Everything is saved in this browser
- * (levels.ts); "Export" turns them into a config.json for everyone.
+ * (levels.ts); "Export" turns them into a levels-v1.json for everyone.
  */
 export function LevelSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const levels = useLevels();
-  const [selected, setSelected] = useState(config.defaultLevel);
+  const [selected, setSelected] = useState(shipped.defaultLevel);
   // Kept from level to level, to compare them; folded again in a window opened anew.
   const [advanced, setAdvanced] = useState(false);
+  /** Levels that the last export could not have; said until the window is closed. */
+  const [leftOut, setLeftOut] = useState<readonly string[]>([]);
   useEffect(() => {
-    if (!open) setAdvanced(false);
+    if (!open) {
+      setAdvanced(false);
+      setLeftOut([]);
+    }
   }, [open]);
   const servers = apiServers();
   // One query per server, so one that is down does not hide the others' engines.
@@ -668,12 +674,16 @@ export function LevelSettingsDialog({ open, onClose }: { open: boolean; onClose:
   };
   const remove = (id: string) => {
     deleteOwnLevel(id);
-    setSelected(config.defaultLevel);
+    setSelected(shipped.defaultLevel);
     // The button that had the focus is gone.
     scrollRef.current?.focus();
   };
 
-  const download = () => downloadJson("config.json", exportConfig());
+  const download = () => {
+    const { file, leftOut } = exportLevels();
+    downloadJson("levels-v1.json", file);
+    setLeftOut(leftOut);
+  };
 
   return (
     <dialog
@@ -794,11 +804,14 @@ export function LevelSettingsDialog({ open, onClose }: { open: boolean; onClose:
       </div>
 
       {/* Footer outside the scrolling settings: it stays on screen and the scrollbar ends above it. */}
-      <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-line bg-surface-strong px-5 py-4 sm:flex sm:px-6">
+      <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-line bg-surface-strong px-5 py-4 sm:flex sm:flex-wrap sm:px-6">
+        <p role="status" className="col-span-2 break-words text-xs text-muted not-empty:pb-1 empty:-mb-2 sm:basis-full">
+          {leftOut.length > 0 && t.exportLeftOut(leftOut.join(", "))}
+        </p>
         <Button className="h-9 px-3 text-xs" onClick={resetAllLevels} disabled={Object.keys(changes).length === 0}>
           {t.restoreAll}
         </Button>
-        <Button className="h-9 px-3 text-xs" onClick={download} title="config.json">
+        <Button className="h-9 px-3 text-xs" onClick={download} title="levels-v1.json">
           {t.exportConfig}
         </Button>
         <Button variant="primary" className="col-span-2 sm:ml-auto" onClick={onClose}>

@@ -135,6 +135,7 @@
   "restoreLevel": "Restore this level",
   "restoreAll": "Restore all",
   "exportConfig": "Export",
+  "exportLeftOut": "Not exported, because they play on another server: {list}.",
   "addLevel": "Add level",
   "newLevelName": "New level",
   "levelName": "Name",

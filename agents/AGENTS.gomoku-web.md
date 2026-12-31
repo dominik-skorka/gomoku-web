@@ -19,7 +19,7 @@
 | `CHANGELOG.md`, `scripts/version.sh` | News of each version; the version of the checkout |
 | `docs/WEB_ARCHITECTURE.md` | Architecture and decisions of the page |
 
-The website is run by `dominik-skorka/gomoku-deploy`, which pins a commit of this repository and has its own `config.json` (servers and levels). A shipped level is changed there; the file here is the default.
+The website is run by `dominik-skorka/gomoku-deploy`, which pins a commit of this repository and has its own `config.json` (servers) and `levels-v1.json` (levels, for every client). A shipped level is changed there; the files here are the default and are kept equal for the levels.
 
 Issues of the page that are older than this repository are in `gomoku`. Bare numbers such as `#243` in code that came from there mean its issues; in new text write `gomoku#243`.
 
@@ -40,7 +40,7 @@ Skills: `prepare-release`, `publish-release`. The parent issue is dominik-skorka
 
 ## P2. Engineering conventions
 
-- The page keeps the game state and applies the rules (ADR-1). The API stays generic: levels, their names and texts belong to the page (ADR-7).
+- The page keeps the game state and applies the rules (ADR-1). The API stays generic: levels are in a file for every client, whose format gomoku-deploy defines; their names and texts belong to the page (ADR-7).
 - The page must work when a server is down (ADR-8).
 - A change of the API starts in `gomoku-rs`. Then update `openapi/v1.json` and the types (`README.md`, "API contract"). Never edit `src/api/schema.d.ts` by hand.
 - For a new or reshaped screen element, show the intended layout in the plan (screenshot of a prototype or a sketch), with realistic amounts of data, before implementing it.

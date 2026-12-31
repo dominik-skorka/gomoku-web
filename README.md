@@ -25,18 +25,19 @@ pnpm check        # Biome lint + format check, TypeScript
 pnpm build        # static files in dist/
 ```
 
-| Path                        | What                                                                                   |
-| --------------------------- | -------------------------------------------------------------------------------------- |
-| `src/game/`                 | Rules, game state reducer, engine loop, difficulty levels, game files (`recording.ts`) |
-| `src/lib/`                  | Runtime config (`config.ts`), texts (`i18n.ts`), status line, theme                    |
-| `public/config/config.json` | API server(s), difficulty levels, `idleDefragSeconds` (0 = off), read at start-up      |
-| `public/locales/*.json`     | UI texts per language, read at start-up and when the player changes the language       |
-| `src/api/`                  | Typed API client; `schema.d.ts` is generated (`pnpm gen:api`)                          |
-| `src/components/`           | Board (SVG), dialogs, panels                                                           |
-| `src/defrag/`               | Idle "disk defragmenter" easter egg on the start screen: simulation and its timers     |
-| `openapi/v1.json`           | API contract, a copy from `gomoku-rs` (see [API contract](#api-contract))              |
+| Path                           | What                                                                                   |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| `src/game/`                    | Rules, game state reducer, engine loop, difficulty levels, game files (`recording.ts`) |
+| `src/lib/`                     | Runtime config (`config.ts`), texts (`i18n.ts`), status line, theme                    |
+| `public/config/config.json`    | API server(s), `idleDefragSeconds` (0 = off), read at start-up                         |
+| `public/config/levels-v1.json` | Difficulty levels, a copy of the file in gomoku-deploy, read at start-up               |
+| `public/locales/*.json`        | UI texts per language, read at start-up and when the player changes the language       |
+| `src/api/`                     | Typed API client; `schema.d.ts` is generated (`pnpm gen:api`)                          |
+| `src/components/`              | Board (SVG), dialogs, panels                                                           |
+| `src/defrag/`                  | Idle "disk defragmenter" easter egg on the start screen: simulation and its timers     |
+| `openapi/v1.json`              | API contract, a copy from `gomoku-rs` (see [API contract](#api-contract))              |
 
-`public/config/config.json` and `public/locales/*.json` are served with the
+`public/config/*.json` and `public/locales/*.json` are served with the
 page and read when it starts, so a deployment can change them without a
 rebuild (Docker: mount other files over them, see [Docker](#docker)). The copies in the bundle
 are the fallback. The menu with the globe chooses the language and remembers it
@@ -44,7 +45,8 @@ in the browser; without a choice the page follows the browser's language. To add
 a language, put its texts into `public/locales/<code>.json` and an entry into
 `LANGUAGES` in `src/lib/i18n.ts`. Levels can also be tuned per browser from the gear icon, and
 "Add level" there makes a named copy of the level on view, to tune, rename or
-delete. "Export" turns the changes and the own levels into a `config.json`.
+delete. "Export" turns the changes and the own levels into a `levels-v1.json`; the window
+names levels on another server, which that file cannot have.
 
 In Chrome and Edge the player chooses where a game is saved, and loading opens in
 that folder. In browsers without these dialogs (Firefox, Safari), and over plain
@@ -52,9 +54,9 @@ HTTP, a game is saved as a download.
 
 ## The API server
 
-The website uses the server and levels of `config/config.json` in
-[gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy); `public/config/config.json` here is
-the default, for development and for a deployment without its own. It names one
+The website uses the server and levels of `config/` in
+[gomoku-deploy](https://github.com/dominik-skorka/gomoku-deploy); the files in `public/config/` here are
+the default, for development and for a deployment without its own. `config.json` names one
 server, on the page's own origin. For development run it in a terminal of its
 own:
 

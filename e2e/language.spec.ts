@@ -29,7 +29,9 @@ const unchanged = async (page: Page, before: string[]) =>
   (await texts(page)).filter(
     (text) =>
       before.includes(text) &&
-      !/^(Gomoku|LinkedIn|Dominik Skórka|Changelog|OK|vs|Python:|Rust:|config\.json|[0-9a-f]{7,12}|\d.*)$/.test(text),
+      !/^(Gomoku|LinkedIn|Dominik Skórka|Changelog|OK|vs|Python:|Rust:|levels-v1\.json|[0-9a-f]{7,12}|\d.*)$/.test(
+        text,
+      ),
   );
 
 test("language: the menu changes every text; the choice survives a reload; back to the browser's", async ({ page }) => {

@@ -51,7 +51,7 @@ the server, with its own.  The script's name holds a hash of the code; the
 commit would not do, because it can be `unknown` or the same for two local
 builds.  If they differ, a notice offers to refresh.  The page never reloads
 by itself: that would lose the game, which it does not keep.  Changes of
-`config.json` or the texts alone do not count as a new version.
+`config.json`, the levels or the texts alone do not count as a new version.
 
 The footer opens "About" (`src/components/AboutDialog.tsx`,
 `src/lib/about.ts`): the author, the version of the website, and the version
@@ -279,14 +279,17 @@ updated since, the player's bar offers to choose another player.
 
 ### ADR-7: The web UI owns its configuration; the API stays generic
 
-**Decision.** What a difficulty level is, which engine and parameters it
-uses, and every text the page shows belong to the web UI, not to the API
-or `gomoku.toml`.  They live in files the web container serves and the page
-reads at start-up:
+**Decision.** The servers that the page asks and every text it shows belong to
+the web UI, not to the API or `gomoku.toml`.  What a difficulty level is, which
+engine and parameters it uses, belongs to the website as a whole, because apps
+for phones offer the same levels
+([gomoku-deploy#94](https://github.com/dominik-skorka/gomoku-deploy/issues/94)).  All of it lives in files
+that the page reads at start-up:
 
 | File (repository) | Served at | Holds |
 |---|---|---|
-| `public/config/config.json` | `/config/config.json` | `apiBase` or `apis[]` (ADR-8), `defaultLevel`, `levels[]`: `id`, `label`, `api`, `brain`, `overrides`, `typicalSeconds` (`label`, `api`, `overrides` and `typicalSeconds` are optional) |
+| `public/config/config.json` | `/config/config.json` | `apiBase` or `apis[]` (ADR-8), `idleDefragSeconds` |
+| `public/config/levels-v1.json`, a copy of the file in gomoku-deploy | `/config/levels-v1.json` | `defaultLevel`, `levels[]`: `id`, `label`, `brain`, `overrides`, `typicalSeconds` (`label`, `overrides` and `typicalSeconds` are optional).  The format is defined in gomoku-deploy; fields that the page does not know are ignored |
 | `public/locales/en.json`, `pl.json` | `/locales/<lang>.json` | All UI texts; level names under `levels.<id>`, for levels without a `label` |
 
 **Language.** The menu with the globe chooses the language; the choice is kept
@@ -331,17 +334,19 @@ their names in several languages) would make them specific to this one.
 Reading the files at run time means changing a level or a text needs an
 edit and a browser refresh, not a rebuild.
 
-**Layers.**  Levels in use = `config.json` levels, with this browser's
+**Layers.**  Levels in use = the levels of `levels-v1.json`, with this browser's
 changes from the level editor on top, then the player's own levels (both in
 localStorage).  "Restore" drops the changes; "Export" downloads the levels in
-use as a `config.json`, to make them everyone's default.  Settings shared
+use as a `levels-v1.json`, to make them everyone's default.  That file names no
+server, so a level on another server than the first is left out, a changed
+shipped level then is as shipped, and the window says which.  Settings shared
 across devices wait for user accounts.
 
 **Own levels ([gomoku#251](https://github.com/dominik-skorka/gomoku/issues/251)).**  "Add level" copies the level on view: server, engine
 and parameters.  Only own levels can be renamed and deleted.
 
 - They are stored apart from the changes, in `gomoku.ownLevels` (a list of
-  `id`, `label`, `api`, `brain`, `overrides`), so `config.json` stays the base
+  `id`, `label`, `api`, `brain`, `overrides`), so `levels-v1.json` stays the base
   of the shipped levels, and "Restore all" never deletes an own level.
 - The `id` is generated and never shown: a rename keeps saved games' choices.
   The `label` is shown as typed in every language; it has 1-24 characters and
@@ -352,15 +357,16 @@ and parameters.  Only own levels can be renamed and deleted.
 - A deleted level's place, in a running game or a saved choice, is taken by
   the default level.
 - An own level on a server that `config.json` no longer lists is hidden but
-  kept.  One whose `id` is in `config.json`, because an exported file was
+  kept.  One whose `id` is in `levels-v1.json`, because an exported file was
   deployed, gives way to the level there.
 - Each save starts from what is stored, and other tabs follow it (`storage`
   event), so two tabs do not overwrite each other's levels.  A save that
   fails (storage full) stays on its page and goes with the next one that
   works.  The changes to the shipped levels are saved the same way.
 
-**Safety nets.**  A missing or invalid `config.json` falls back to the
-copy built into the bundle (the console says what is wrong); a locale
+**Safety nets.**  A missing or invalid `config.json` or `levels-v1.json`
+falls back to its copy built into the bundle, each alone (the console says what
+is wrong); a locale
 file with missing keys is filled from the bundled English; a level
 without a `label` and without a translation shows its id.  Parameters
 without an override are not sent, so the server's own settings apply
@@ -391,24 +397,20 @@ the Rust server ([gomoku-deploy#97](https://github.com/dominik-skorka/gomoku-dep
 the shipped `config.json` lists only that one; the page can still use several.
 
 **Decision.** `config.json` may list several servers in `apis` instead of
-the one `apiBase`; a level names its server in `api`, and without it plays
-on the first:
+the one `apiBase`:
 
 ```json
 {
   "apis": [
     { "id": "rust", "label": "Rust", "base": "/" },
     { "id": "other", "label": "Other", "base": "/other" }
-  ],
-  "defaultLevel": "hard",
-  "levels": [
-    { "id": "medium", "api": "other", "brain": "alphabeta", "overrides": {}, "typicalSeconds": 1 },
-    { "id": "hard", "brain": "alphabeta", "overrides": {}, "typicalSeconds": 1 }
   ]
 }
 ```
 
-`base` is what stands before `/v1`; `/` is the page's own origin.
+`base` is what stands before `/v1`; `/` is the page's own origin.  The shipped
+levels play on the first server, because their file is for every client and
+knows no servers.  A player's own or changed level names its server in `api`.
 
 The level editor groups the algorithms by server and reads schemas and
 values from the level's own server.  Every move goes to the server of the
@@ -440,8 +442,8 @@ With one server nothing looks different.
 - Every server has to follow the contract of gomoku-rs (ADR-4).
 
 **Validation.** `e2e/game.spec.ts` ("several servers"): a stub per
-server, each with its own values; `config.test.ts` and `levels.test.ts` for
-the configuration and saved changes.
+server, each with its own values; `config.test.ts`, `shippedLevels.test.ts` and
+`levels.test.ts` for the files and saved changes.
 
 ### ADR-2: A static SPA, not a server-rendered framework
 

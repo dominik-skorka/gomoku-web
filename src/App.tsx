@@ -37,6 +37,7 @@ import { AUTHOR } from "./lib/about";
 import { config } from "./lib/config";
 import { openGameFile, saveGameFile } from "./lib/gameFile";
 import { t, useLanguage } from "./lib/i18n";
+import { shipped } from "./lib/shippedLevels";
 import { loadProblemText, statusText } from "./lib/status";
 import { useTheme } from "./lib/theme";
 
@@ -312,7 +313,7 @@ export function App({ script }: { script: string }) {
   const askHint = useCallback(async () => {
     setHintLoading(true);
     try {
-      const preset = levelById(config.defaultLevel);
+      const preset = levelById(shipped.defaultLevel);
       const move = await requestMove({
         apiBase: serverOf(preset).base,
         grid: state.grid,

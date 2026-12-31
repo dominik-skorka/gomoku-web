@@ -135,6 +135,7 @@
   "restoreLevel": "Przywróć ten poziom",
   "restoreAll": "Przywróć wszystkie",
   "exportConfig": "Eksportuj",
+  "exportLeftOut": "Nie wyeksportowano, bo grają na innym serwerze: {list}.",
   "addLevel": "Dodaj poziom",
   "newLevelName": "Nowy poziom",
   "levelName": "Nazwa",

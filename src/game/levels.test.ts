@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultsOf, getPath, groupsOf, setPath } from "../components/LevelSettingsDialog";
-import { config, loadConfig, parseConfig } from "../lib/config";
+import { loadConfig } from "../lib/config";
+import { loadLevels, parseLevels, shipped } from "../lib/shippedLevels";
 import {
   addOwnLevel,
   changeOwnLevel,
   deleteOwnLevel,
-  exportConfig,
+  exportLevels,
   levelById,
   levelChanges,
   levels,
@@ -18,23 +19,33 @@ import {
   setLevelChange,
 } from "./levels";
 
+const served = (json: object) => async () => new Response(JSON.stringify(json));
+/** Back to the files built into the page. */
+async function builtIn() {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const missing = async () => new Response("", { status: 404 });
+  await Promise.all([loadConfig(missing), loadLevels(missing)]);
+  warn.mockRestore();
+}
+const exported = () => JSON.parse(exportLevels().file);
+
 describe("levels", () => {
   beforeEach(() => resetAllLevels());
 
-  it("are the config's levels until this browser changes one", () => {
-    expect(levels()).toEqual(config.levels);
+  it("are the shipped levels until this browser changes one", () => {
+    expect(levels()).toEqual(shipped.levels);
     setLevelChange("easy", { brain: "mcts", overrides: { iterations: 500 } });
     expect(levelById("easy")).toMatchObject({ id: "easy", brain: "mcts", overrides: { iterations: 500 } });
     expect(JSON.parse(localStorage.getItem("gomoku.levels") ?? "{}")).toHaveProperty("easy");
-    // The export carries the change, for config.json.
-    expect(JSON.parse(exportConfig()).levels[0]).toMatchObject({ id: "easy", brain: "mcts" });
+    // The export carries the change, for levels-v1.json.
+    expect(exported().levels[0]).toMatchObject({ id: "easy", brain: "mcts" });
     setLevelChange("easy", null);
-    expect(levelById("easy")).toEqual(config.levels[0]);
+    expect(levelById("easy")).toEqual(shipped.levels[0]);
     expect(levelChanges()).toEqual({});
   });
 
-  it("forget a change that ends where config.json is", () => {
-    const hard = config.levels.find((l) => l.id === "hard");
+  it("forget a change that ends at the shipped level", () => {
+    const hard = shipped.levels.find((l) => l.id === "hard");
     if (!hard) throw new Error("no hard level");
     setLevelChange("hard", { brain: hard.brain, overrides: { depth: 6 } });
     expect(levelChanges()).toHaveProperty("hard");
@@ -43,42 +54,43 @@ describe("levels", () => {
   });
 
   it("fall back to the default level for an unknown id", () => {
-    expect(levelById("gone").id).toBe(config.defaultLevel);
+    expect(levelById("gone").id).toBe(shipped.defaultLevel);
   });
 });
 
 describe("levels on several servers", () => {
   const python = { id: "python", label: "Python", base: "/" };
   const rust = { id: "rust", label: "Rust", base: "/two" };
-  const load = (apis: object[]) =>
-    loadConfig(
-      async () =>
-        new Response(
-          JSON.stringify({
-            apis,
-            defaultLevel: "a",
-            levels: [
-              { id: "a", brain: "alphabeta", overrides: {}, typicalSeconds: 1 },
-              { id: "b", api: apis.length > 1 ? "rust" : undefined, brain: "alphabeta", typicalSeconds: 1 },
-            ],
-          }),
-        ),
-    );
+  const load = (apis: object[]) => loadConfig(served({ apis }));
 
-  beforeAll(() => load([python, rust]));
+  beforeAll(async () => {
+    const level = { brain: "alphabeta", overrides: {}, typicalSeconds: 1 };
+    const levels = [
+      { ...level, id: "a" },
+      { ...level, id: "b" },
+    ];
+    await Promise.all([load([python, rust]), loadLevels(served({ defaultLevel: "a", levels }))]);
+  });
   beforeEach(() => resetAllLevels());
   afterAll(async () => {
     resetAllLevels();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    await loadConfig(async () => new Response("", { status: 404 })); // back to the bundled one
-    warn.mockRestore();
+    await builtIn();
   });
 
-  it("play on their server, the first one unless they name another", () => {
-    expect(levels().map((l) => serverOf(l).id)).toEqual(["python", "rust"]);
+  it("play on the first server, unless a change names another", () => {
+    expect(levels().map((l) => serverOf(l).id)).toEqual(["python", "python"]);
     setLevelChange("a", { api: "rust", brain: "alphabeta", overrides: {} });
     expect(serverOf(levelById("a"))).toEqual(rust);
-    expect(JSON.parse(exportConfig())).toMatchObject({ apis: [python, rust], levels: [{ api: "rust" }, {}] });
+  });
+
+  it("are exported without a server, and as shipped if they play on another than the first", () => {
+    setLevelChange("a", { api: "python", brain: "threat", overrides: {} });
+    setLevelChange("b", { api: "rust", brain: "threat", overrides: {} });
+    expect(exported().levels).toEqual([
+      { id: "a", brain: "threat", overrides: {}, typicalSeconds: 1 },
+      { id: "b", brain: "alphabeta", overrides: {}, typicalSeconds: 1 },
+    ]);
+    expect(exportLevels().leftOut).toEqual(["b"]);
   });
 
   it("count the server when deciding whether a level is changed", () => {
@@ -121,29 +133,18 @@ describe("own levels", () => {
     window.dispatchEvent(new StorageEvent("storage", { key: OWN }));
   };
   const servers = (...ids: string[]) =>
-    loadConfig(
-      async () =>
-        new Response(
-          JSON.stringify({
-            apis: ids.map((id) => ({ id, label: id, base: `/${id}` })),
-            defaultLevel: "a",
-            levels: [{ id: "a", brain: "alphabeta", overrides: { depth: 2 }, typicalSeconds: 1 }],
-          }),
-        ),
-    );
+    loadConfig(served({ apis: ids.map((id) => ({ id, label: id, base: `/${id}` })) }));
 
   beforeEach(async () => {
     await servers("python", "rust");
+    const levels = [{ id: "a", brain: "alphabeta", overrides: { depth: 2 }, typicalSeconds: 1 }];
+    await loadLevels(served({ defaultLevel: "a", levels }));
     resetAllLevels();
     otherTab([]);
   });
-  afterAll(async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    await loadConfig(async () => new Response("", { status: 404 })); // back to the bundled one
-    warn.mockRestore();
-  });
+  afterAll(builtIn);
 
-  it("start as a copy, after the configuration's levels, each with a name of its own", () => {
+  it("start as a copy, after the shipped levels, each with a name of its own", () => {
     setLevelChange("a", { api: "rust", brain: "threat", overrides: { pns: 1 } });
     const first = addOwnLevel(levelById("a"));
     const second = addOwnLevel(first);
@@ -176,26 +177,29 @@ describe("own levels", () => {
     expect(nameProblem(id, "🙂".repeat(24))).toBeNull(); // characters, not UTF-16 units
     expect(nameProblem(id, " bLITZ")).toBe("taken");
     expect(nameProblem(other.id, "blitz")).toBeNull();
-    expect(nameProblem(id, "A")).toBe("taken"); // the configuration's level, shown by its id
+    expect(nameProblem(id, "A")).toBe("taken"); // the shipped level, shown by its id
   });
 
-  it("are exported with their names, as a valid config.json", async () => {
+  it("are exported with their names, as a valid levels-v1.json", async () => {
     const { id } = addOwnLevel(levelById("a"));
     renameOwnLevel(id, "Blitz");
-    const exported = JSON.parse(exportConfig());
-    const parsed = parseConfig(exported);
-    expect(parsed).toMatchObject({
-      config: {
-        levels: [
-          { id: "a", typicalSeconds: 1 },
-          { id, label: "Blitz" },
-        ],
-      },
+    const elsewhere = addOwnLevel(levelById("a"));
+    changeOwnLevel(elsewhere.id, { api: "rust", brain: "threat", overrides: {} });
+    const file = exported();
+    expect(exportLevels().leftOut).toEqual([elsewhere.label]);
+    expect(parseLevels(file)).toEqual({ config: file });
+    expect(file).toEqual({
+      defaultLevel: "a",
+      levels: [
+        { id: "a", brain: "alphabeta", overrides: { depth: 2 }, typicalSeconds: 1 },
+        { id, label: "Blitz", brain: "alphabeta", overrides: { depth: 2 } },
+      ],
     });
 
     // Deployed for everyone, it is not listed twice here, and it can be edited as any other.
-    exported.levels[1].label = "Blitz for all";
-    await loadConfig(async () => new Response(JSON.stringify(exported)));
+    file.levels[1].label = "Blitz for all";
+    await loadLevels(served(file));
+    deleteOwnLevel(elsewhere.id);
     expect(levels().map((l) => levelText(l).label)).toEqual(["a", "Blitz for all"]);
     expect(ownLevels()).toEqual([]);
     setLevelChange(id, { api: "rust", brain: "threat", overrides: {} });
