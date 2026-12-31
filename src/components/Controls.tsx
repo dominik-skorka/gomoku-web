@@ -100,7 +100,7 @@ export function Controls(p: ControlsProps) {
                 className={clsx(
                   "cursor-pointer rounded-lg py-1.5 text-center text-xs font-semibold transition",
                   "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent",
-                  p.speed === s ? "bg-accent text-accent-fg" : "hover:bg-surface",
+                  p.speed === s ? "bg-accent text-accent-fg hover:brightness-110" : "hover:bg-hover",
                 )}
               >
                 <input

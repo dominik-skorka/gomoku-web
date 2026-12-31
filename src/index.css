@@ -66,6 +66,8 @@
 }
 
 @theme inline {
+  /* Under the mouse: a share of the text colour, so that it shows on every background. */
+  --color-hover: color-mix(in srgb, var(--fg) 10%, transparent);
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
