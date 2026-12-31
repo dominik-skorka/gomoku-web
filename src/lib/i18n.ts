@@ -46,6 +46,7 @@ export interface Strings
     | "insteadOf"
     | "andMore"
     | "aboutServer"
+    | "exportLeftOut"
   > {
   toMove(side: string): string;
   isThinking(side: string): string;
@@ -71,6 +72,8 @@ export interface Strings
   insteadOf(now: string, before: string): string;
   /** After a list cut short. */
   andMore(n: number): string;
+  /** After "Export": levels that the file cannot have; `list` has their names. */
+  exportLeftOut(list: string): string;
   /** A server in "About", by its name in config.json. */
   aboutServer(name: string): string;
   /** Label and description of a difficulty level; its id when the locale has none. */
@@ -103,7 +106,7 @@ function withFallback(partial: unknown): Messages {
       // Nested groups (levels, defragKinds): a partial group keeps English for
       // the rest.  A value is kept when its type matches English's, or, for a
       // key English lacks, when it is an object (texts of a level the
-      // deployment's config.json added).
+      // deployment's levels-v1.json added).
       const group: Record<string, unknown> = { ...(base as object) };
       for (const [k, v] of Object.entries(value as object)) {
         const b = (base as Record<string, unknown>)[k];
@@ -140,6 +143,7 @@ export function compile(messages: Messages): Strings {
     insteadOf: (now, before) => fill(m.insteadOf, { now, before }),
     andMore: (n) => fill(m.andMore, { n }),
     aboutServer: (name) => fill(m.aboutServer, { name }),
+    exportLeftOut: (list) => fill(m.exportLeftOut, { list }),
     level: (id) => ({ label: levels[id]?.label ?? id, description: levels[id]?.description ?? "" }),
   };
 }

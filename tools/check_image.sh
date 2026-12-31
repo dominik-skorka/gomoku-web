@@ -50,7 +50,8 @@ expect() {
   { echo "FAILED: /healthz does not answer ok" >&2; exit 1; }
 echo "ok    /healthz"
 expect / '<div id="root">'
-expect /config/config.json '"levels"'
+expect /config/config.json '"apis"'
+expect /config/levels-v1.json '"levels"'
 expect /locales/pl.json '"levels"'
 # The page shows the first 12 digits of the commit.
 expect /version.json "\"revision\": \"${revision:0:12}\""

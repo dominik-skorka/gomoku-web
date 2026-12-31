@@ -1,15 +1,19 @@
 import { useSyncExternalStore } from "react";
-import { type ApiConfig, apiServers, config, type LevelConfig } from "../lib/config";
+import { type ApiConfig, apiServers, config } from "../lib/config";
 import { type LevelText, t } from "../lib/i18n";
+import { type ShippedLevel, type ShippedLevels, shipped } from "../lib/shippedLevels";
 
 /**
- * Difficulty levels in use: the configuration's levels (`config.json`) with
+ * Difficulty levels in use: the shipped levels (`levels-v1.json`) with
  * this browser's changes from the Level settings dialog on top, then the
  * player's own levels.  Both are stored per browser (localStorage), apart:
  * a change replaces a level's server, engine and parameters, and "Restore
  * all" drops the changes but never an own level.
  */
-export type Level = LevelConfig;
+export interface Level extends ShippedLevel {
+  /** The server that plays, by `apis[].id` of config.json; without it the first one. */
+  readonly api?: string;
+}
 
 export interface LevelChange {
   /** The server's id; without it the first one, as in changes saved before there were several. */
@@ -150,7 +154,7 @@ const onKnownServer = (l: LevelChange) => l.api === undefined || apiServers().so
 
 /**
  * This browser's changes.  Those that name a server the configuration no
- * longer has are left out: the level plays as config.json says, not on
+ * longer has are left out: the level plays as shipped, not on
  * another server unnoticed.
  */
 export function levelChanges(): Changes {
@@ -158,8 +162,8 @@ export function levelChanges(): Changes {
 }
 
 export function setLevelChange(id: string, change: LevelChange | null): void {
-  const base = config.levels.find((l) => l.id === id);
-  // A change that ends where config.json is is no change: nothing to keep.
+  const base: Level | undefined = shipped.levels.find((l) => l.id === id);
+  // A change that ends at the shipped level is no change: nothing to keep.
   const same =
     change !== null &&
     base !== undefined &&
@@ -176,20 +180,20 @@ export function resetAllLevels(): void {
   changes.update(() => ({}));
 }
 
-const inConfig = (l: OwnLevel) => config.levels.some((c) => c.id === l.id);
+const isShipped = (l: OwnLevel) => shipped.levels.some((c) => c.id === l.id);
 
 /**
  * The own levels in use.  One on a server the configuration no longer has is
- * left out but kept, as for changes; so is one whose id the configuration has
- * (an exported file was deployed): the configuration's level stands for it.
+ * left out but kept, as for changes; so is one whose id a shipped level has
+ * (an exported file was deployed): the shipped level stands for it.
  */
 export function ownLevels(): readonly OwnLevel[] {
-  return own.value.filter((l) => onKnownServer(l) && !inConfig(l));
+  return own.value.filter((l) => onKnownServer(l) && !isShipped(l));
 }
 
 /** Is `name` another level's?  Own levels hidden for now count too: they come back with their server. */
 function isTaken(name: string, id?: string): boolean {
-  const all: readonly Level[] = [...levels(), ...own.value.filter((l) => !inConfig(l))];
+  const all: readonly Level[] = [...levels(), ...own.value.filter((l) => !isShipped(l))];
   return all.some((l) => l.id !== id && levelText(l).label.toLowerCase() === name.toLowerCase());
 }
 
@@ -235,22 +239,16 @@ export function levelText(level: Level): LevelText {
   return level.label === undefined ? t.level(level.id) : { label: level.label, description: "" };
 }
 
-/** The levels in use: the configuration's in its order, then the own ones. */
+/** The levels in use: the shipped ones in their order, then the own ones. */
 export function levels(): readonly Level[] {
   const changed = levelChanges();
-  const shipped = config.levels.map((l) => {
-    const c = changed[l.id];
-    if (!c) return l;
-    const { api: _, ...rest } = l;
-    return { ...rest, ...c };
-  });
-  return [...shipped, ...ownLevels()];
+  return [...shipped.levels.map((l) => ({ ...l, ...changed[l.id] })), ...ownLevels()];
 }
 
-/** A level by id; the default level for an id the configuration no longer has. */
+/** A level by id; the default level for an id that is gone. */
 export function levelById(id: string): Level {
   const all = levels();
-  return all.find((l) => l.id === id) ?? all.find((l) => l.id === config.defaultLevel) ?? (all[0] as Level);
+  return all.find((l) => l.id === id) ?? all.find((l) => l.id === shipped.defaultLevel) ?? (all[0] as Level);
 }
 
 /** What an engine plays with: as the file of a loaded game says, or its level as it is now. */
@@ -270,7 +268,24 @@ export function useLevels(): readonly Level[] {
   return levels();
 }
 
-/** The levels in use as a `config.json`, to make them the default for everyone. */
-export function exportConfig(): string {
-  return `${JSON.stringify({ ...config, levels: levels() }, null, 2)}\n`;
+/**
+ * The levels in use as a `levels-v1.json`, to make them the default for
+ * everyone.  Levels in that file play on the first server, so one that plays
+ * on another is left out, or as shipped if it is a changed one; `leftOut` has
+ * their names.
+ */
+export function exportLevels(): { readonly file: string; readonly leftOut: readonly string[] } {
+  const first = serverOf({}).id;
+  const all = levels();
+  const elsewhere = all.filter((l) => serverOf(l).id !== first);
+  const file: ShippedLevels = {
+    defaultLevel: shipped.defaultLevel,
+    levels: all.flatMap((l) => {
+      const level = elsewhere.includes(l) ? shipped.levels.find((s) => s.id === l.id) : l;
+      if (!level) return [];
+      const { api: _, ...rest } = level as Level;
+      return [rest];
+    }),
+  };
+  return { file: `${JSON.stringify(file, null, 2)}\n`, leftOut: elsewhere.map((l) => levelText(l).label) };
 }

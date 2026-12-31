@@ -114,10 +114,9 @@ for (const colorScheme of ["light", "dark"] as const)
     test("Difficulty levels, with a changed parameter and an own level", async ({ page }) => {
       const depth = { type: "integer", minimum: 1, maximum: 9 };
       const brains = [{ name: "alphabeta", settings_schema: { properties: { depth } } }];
-      await page.route("**/config.json", (route) =>
+      await page.route("**/levels-v1.json", (route) =>
         route.fulfill({
           json: {
-            apiBase: "/",
             defaultLevel: "easy",
             levels: ["easy", "hard"].map((id) => ({ id, brain: "alphabeta", overrides: {}, typicalSeconds: 0 })),
           },

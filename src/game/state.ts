@@ -29,7 +29,7 @@ export type PlayerKind = "human" | "engine";
 export interface SideSettings {
   readonly kind: PlayerKind;
   /**
-   * Difficulty level id (config.json) when `kind` is `engine`; kept for
+   * Difficulty level id (levels-v1.json) when `kind` is `engine`; kept for
    * humans so switching back remembers it.  Empty when the engine of a
    * loaded game is to play as its file says.
    */

@@ -192,7 +192,7 @@ test("server: a proxy without it, whose reply is no JSON: says so and offers Ret
   await expect(status(page)).toHaveText(/Your move/);
 });
 
-test("server: what website 0.6.0 saved in the browser does not stop the page", async ({ page }) => {
+test("server: what websites 0.6.0 and 0.7.0 saved in the browser does not stop the page", async ({ page }) => {
   const engine = (preset: string) => ({ kind: "engine", preset });
   const stored = {
     "gomoku.settings": { size: 15, winLength: 5, black: engine("own-1"), white: { kind: "human", preset: "hard" } },
@@ -624,11 +624,10 @@ const BRAINS = {
   ],
 };
 
-test("config.json decides the levels and what each sends to the engine", async ({ page }) => {
-  await page.route("**/config.json", (route) =>
+test("levels-v1.json decides the levels and what each sends to the engine", async ({ page }) => {
+  await page.route("**/levels-v1.json", (route) =>
     route.fulfill({
       json: {
-        apiBase: "/",
         defaultLevel: "blitz",
         levels: [{ id: "blitz", brain: "random", overrides: { seed: 1 }, typicalSeconds: 0 }],
       },
@@ -714,8 +713,8 @@ test("level settings: the parameters are folded, with the number of changed ones
 test("level settings: show the server's values, mark and send changes, restore them", async ({ page }) => {
   // The shipped levels on one server; for several see below.
   await page.route("**/config.json", async (route) => {
-    const { apis: _, ...shipped } = await (await route.fetch()).json();
-    await route.fulfill({ json: { ...shipped, apiBase: "/" } });
+    const { apis: _, ...rest } = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...rest, apiBase: "/" } });
   });
   await stubBrains(page);
   const requests = await stubEngine(page, [
@@ -729,7 +728,7 @@ test("level settings: show the server's values, mark and send changes, restore t
   await dialog.getByRole("tab", { name: /Easy/ }).click();
   await openAdvanced(dialog);
   await expect(dialog.getByLabel("Algorithm")).toHaveValue("negamax");
-  // config.json sets Easy's depth to 2; the server plays 3: marked as changed.
+  // levels-v1.json sets Easy's depth to 2; the server plays 3: marked as changed.
   await expect(dialog.locator("#param-depth")).toHaveValue("2");
   await expect(dialog.getByTestId("param-depth")).toHaveAttribute("data-changed", "true");
   await expect(dialog.getByTestId("param-depth")).toContainText("Default: 3");
@@ -1030,6 +1029,12 @@ async function stubTwoServers(page: Page) {
           { id: "python", label: "Python", base: "/" },
           { id: "rust", label: "Rust", base: "/two" },
         ],
+      },
+    }),
+  );
+  await page.route("**/levels-v1.json", (route) =>
+    route.fulfill({
+      json: {
         defaultLevel: "medium",
         levels: [
           { id: "medium", brain: "alphabeta", overrides: { depth: 2 }, typicalSeconds: 0 },
@@ -1182,16 +1187,44 @@ test("several servers: a level whose server is down stays on it and says so", as
   await expect(dialog.getByText(/default values could not be loaded/)).toHaveCount(0);
 });
 
+test("export: gives the levels for everyone, and names those on another server", async ({ page }) => {
+  await stubTwoServers(page);
+  await page.goto("/");
+  const dialog = await openLevel(page, /Medium/);
+  await dialog.getByLabel("Algorithm").selectOption("rust/alphabeta");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: "Export" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("levels-v1.json");
+  expect(JSON.parse(await readFile(await download.path(), "utf8"))).toEqual({
+    defaultLevel: "medium",
+    levels: [
+      { id: "medium", brain: "alphabeta", overrides: { depth: 2 }, typicalSeconds: 0 },
+      { id: "hard", brain: "alphabeta", overrides: {}, typicalSeconds: 0 },
+    ],
+  });
+  const note = dialog.getByText("Not exported, because they play on another server: Medium.");
+  await expect(note).toBeInViewport({ ratio: 1 });
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await openLevel(page, /Medium/);
+  await expect(note).toHaveCount(0);
+});
+
+test("without levels-v1.json the built-in levels play on the server of config.json", async ({ page }) => {
+  await page.route("**/levels-v1.json", (route) => route.fulfill({ status: 404 }));
+  await page.route("**/config.json", (route) => route.fulfill({ json: { apiBase: "/two" } }));
+  const asked = page.waitForRequest("/two/v1/move");
+  await startGame(page, "Human", "Computer");
+  await tap(page, 7, 7);
+  expect((await asked).postDataJSON()).toMatchObject({ brain: "alphabeta", brain_overrides: {} });
+  await expect(playerName(page, "white")).toHaveText("Computer · Hard");
+});
+
 test("a single named server: looks as before, but a change is saved with its server", async ({ page }) => {
   await stubTwoServers(page);
   await page.route("**/config.json", (route) =>
-    route.fulfill({
-      json: {
-        apis: [{ id: "python", label: "Python", base: "/" }],
-        defaultLevel: "hard",
-        levels: [{ id: "hard", brain: "alphabeta", overrides: {}, typicalSeconds: 0 }],
-      },
-    }),
+    route.fulfill({ json: { apis: [{ id: "python", label: "Python", base: "/" }] } }),
   );
   await page.goto("/");
   const dialog = await openLevel(page, /Hard/);
