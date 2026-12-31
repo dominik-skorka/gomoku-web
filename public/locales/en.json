@@ -180,7 +180,7 @@
     },
     "medium": {
       "label": "Medium",
-      "description": "Alpha-beta, depth 2"
+      "description": "Alpha-beta, one move ahead"
     },
     "hard": {
       "label": "Hard",
