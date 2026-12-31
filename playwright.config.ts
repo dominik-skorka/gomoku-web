@@ -18,7 +18,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  reporter: process.env.CI ? [["github"], ["list"]] : "list",
+  reporter: process.env.CI ? [["github"], ["list"], ["junit", { outputFile: "junit/browser.xml" }]] : "list",
   use: {
     baseURL: `http://localhost:${port}`,
     locale: "en-US",

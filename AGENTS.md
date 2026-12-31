@@ -247,6 +247,7 @@ Skills: `prepare-release`, `publish-release`. The parent issue is dominik-skorka
 
 - Version: `version` in `package.json`; `scripts/version.sh` prints it. CI rejects a change of it in any other PR.
 - Image: a release names the image of its commit `X.Y.Z` as well. Images are never replaced or deleted. If a release fails after that, rerun its job on the same commit; after a revert the number is used up.
+- Test results: a release has `test-results.zip` with the result of every unit and end-to-end test (JUnit XML) of the run that published it.
 - First release: 0.1.0.
 - The highest matching row decides. Before 1.0.0 an incompatible change raises MINOR; Dominik decides on 1.0.0.
 

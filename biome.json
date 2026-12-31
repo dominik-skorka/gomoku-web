@@ -5,6 +5,7 @@
       "**",
       "!dist",
       "!test-results",
+      "!junit",
       "!playwright-report",
       "!src/api/schema.d.ts",
       "!openapi",
