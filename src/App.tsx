@@ -35,7 +35,7 @@ import {
 import { useGame } from "./game/useGame";
 import { AUTHOR } from "./lib/about";
 import { config } from "./lib/config";
-import { downloadJson } from "./lib/download";
+import { openGameFile, saveGameFile } from "./lib/gameFile";
 import { t, useLanguage } from "./lib/i18n";
 import { loadProblemText, statusText } from "./lib/status";
 import { useTheme } from "./lib/theme";
@@ -304,6 +304,11 @@ export function App({ script }: { script: string }) {
     [load, dispatchDefrag],
   );
 
+  const chooseFile = async () => {
+    const file = await openGameFile(fileInput.current);
+    if (file) await loadFile(file);
+  };
+
   const askHint = useCallback(async () => {
     setHintLoading(true);
     try {
@@ -337,8 +342,8 @@ export function App({ script }: { script: string }) {
     onTogglePause: togglePause,
     onStep: step,
     onSpeed: setSpeed,
-    onSave: () => downloadJson(recordingName(state.startedAt), toRecording(state)),
-    onLoad: () => (playing ? setLoadNote("busy") : fileInput.current?.click()),
+    onSave: () => void saveGameFile(recordingName(state.startedAt), toRecording(state)),
+    onLoad: () => (playing ? setLoadNote("busy") : void chooseFile()),
     onPlayOn: () => setDialog("playOn"),
     loadNote: loadNote === "busy" ? t.loadBusy : loadNote && loadProblemText(loadNote),
   };
