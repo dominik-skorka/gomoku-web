@@ -2,6 +2,22 @@
 
 What changes for users of the page, newest version first. A version has a section `## X.Y.Z - YYYY-MM-DD`, written by the pull request that releases it; its text becomes the text of the [GitHub Release](https://github.com/dominik-skorka/gomoku-web/releases). Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.4.0 - 2026-12-31
+
+New:
+
+- At the end of a game a window says who won and how, and who played whom, with the buttons "Rematch" (the same game with the colours swapped), "New game" and "Show board". A loaded game opens no window ([#63](https://github.com/dominik-skorka/gomoku-web/pull/63), [#69](https://github.com/dominik-skorka/gomoku-web/pull/69)).
+- A menu with a globe in the header changes the language: "As in the browser", English or Polski. A game in progress goes on, and the browser remembers the choice ([#64](https://github.com/dominik-skorka/gomoku-web/pull/64), [#69](https://github.com/dominik-skorka/gomoku-web/pull/69)).
+
+Changed:
+
+- Without a choice the page takes the first language of the browser that it has, not only the very first one: a browser with German, then Polish, now gets Polish ([#64](https://github.com/dominik-skorka/gomoku-web/pull/64)).
+
+Fixed:
+
+- The page brings its own icon for the home screen of an iPhone. An icon that is already there has to be removed and added again ([#72](https://github.com/dominik-skorka/gomoku-web/pull/72)).
+- An Enter or Space that is held down on the board plays only once ([#63](https://github.com/dominik-skorka/gomoku-web/pull/63)).
+
 ## 0.3.0 - 2026-12-30
 
 New:
