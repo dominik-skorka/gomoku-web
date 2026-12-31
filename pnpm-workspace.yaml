@@ -1,0 +1,5 @@
+# @redocly/openapi-core 1 (through openapi-typescript, which generates the API
+# types) asks for exactly 7.0.6, which has GHSA-vm7h-wv5r-wjv6.  Remove this
+# with openapi-typescript, which gets no more updates (deprecated on npm).
+overrides:
+  "@redocly/openapi-core@1>https-proxy-agent": 7.0.7
