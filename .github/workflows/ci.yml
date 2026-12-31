@@ -50,7 +50,9 @@ jobs:
       # file of the release is the same after a rerun of that job.
       - name: Pack the test results
         if: "!cancelled() && hashFiles('junit/*.xml') != ''"
-        run: zip -j test-results.zip junit/*.xml
+        run: |
+          grep '<testsuites' junit/*.xml # the numbers, to compare with the log
+          zip -j test-results.zip junit/*.xml
       - name: Save the test results
         if: "!cancelled() && hashFiles('test-results.zip') != ''"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
