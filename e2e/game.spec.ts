@@ -1537,8 +1537,9 @@ test("game over: says who won, how, and who played whom; Show board returns to t
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("heading")).toHaveText("You won!");
   await expect(dialog).toContainText("Five in a row");
-  await expect(dialog.getByTestId("result-black")).toHaveText("YouBlackWins");
+  await expect(dialog.getByTestId("result-black")).toHaveText("YouBlack");
   await expect(dialog.getByTestId("result-white")).toHaveText("Computer · HardWhite");
+  await expect(page.getByTestId("player-black")).toContainText("Wins");
   // Nothing that Enter would press.
   await expect(dialog).toBeFocused();
   // The one live region said the result; the name of the window does not repeat it.

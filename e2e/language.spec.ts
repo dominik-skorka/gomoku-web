@@ -114,6 +114,47 @@ test("language: the menu by keyboard; it closes on Escape, Tab and a press elsew
   await expect(menuButton(page)).toBeFocused();
 });
 
+for (const colorScheme of ["light", "dark"] as const)
+  test(`language: the entry under the mouse is the highlighted one, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/");
+    await menuButton(page).click();
+    /** The colour that is painted: of the entry over the menu, or of the menu alone. */
+    const painted = (name?: string | RegExp) =>
+      (name ? item(page, name) : page.getByRole("menu")).evaluate((e) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("no canvas");
+        const colours = [];
+        for (let at: Element | null = e; at; at = at.parentElement)
+          colours.unshift(getComputedStyle(at).backgroundColor);
+        for (const colour of colours) {
+          context.fillStyle = colour;
+          context.fillRect(0, 0, 1, 1);
+        }
+        return context.getImageData(0, 0, 1, 1).data.join();
+      });
+    const chosen = /As in the browser/;
+    for (const name of ["English", "Polski"]) {
+      await item(page, name).hover();
+      await expect(item(page, name)).toBeFocused();
+      expect(await painted(name)).not.toBe(await painted());
+      expect(await painted(name)).not.toBe(await painted(chosen));
+    }
+    expect(await painted("English")).toBe(await painted());
+    // The arrow keys go on from there, and the mouse that rests leaves no second highlight.
+    await page.keyboard.press("ArrowUp");
+    await expect(item(page, "English")).toBeFocused();
+    expect(await painted("English")).not.toBe(await painted());
+    expect(await painted("Polski")).toBe(await painted());
+    // The current choice shows the highlight too.
+    const resting = await painted(chosen);
+    await item(page, chosen).hover();
+    await expect(item(page, chosen)).toBeFocused();
+    expect(await painted(chosen)).not.toBe(resting);
+  });
+
 test("language: texts that cannot be loaded change nothing, and the menu says so", async ({ page }) => {
   await page.goto("/");
   await expect(button(page, "New game")).toBeVisible();

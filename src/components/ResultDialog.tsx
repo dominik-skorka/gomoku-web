@@ -23,11 +23,6 @@ function Side({ state, player }: { state: GameState; player: Player }) {
         <StoneIcon stone={player} className="size-3" />
         {colourName(player)}
       </p>
-      {won && (
-        <span className="mt-1.5 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-fg">
-          {t.winsBadge}
-        </span>
-      )}
     </div>
   );
 }
