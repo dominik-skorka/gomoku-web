@@ -8,7 +8,7 @@ Incompatible changes for those who run the page:
 
 - The page needs a server with the API of [gomoku-rs 0.3.0](https://github.com/dominik-skorka/gomoku-rs/releases/tag/v0.3.0) or later. It would misread the errors of an older one, and those of the Python server ([#80](https://github.com/dominik-skorka/gomoku-web/pull/80)).
 - The page's default configuration has one server, "Rust", on the page's own address: a proxy has to send `/v1` and `/versions` to it, in place of `/api` and `/api-rust` ([#80](https://github.com/dominik-skorka/gomoku-web/pull/80)).
-- The difficulty levels come from a file of their own, `/config/levels-v1.json`. `levels` and `defaultLevel` in `config.json` have no effect any more: move them to the new file, without `api`, because these levels play on the first server of `config.json`. Without the file, or with an invalid one, the page plays its built-in levels, which are the same as in 0.5.0 ([#87](https://github.com/dominik-skorka/gomoku-web/pull/87)).
+- The difficulty levels come from a file of their own, `/config/levels-v1.json`. `levels` and `defaultLevel` in `config.json` have no effect any more: they belong in the new file, without `api`, because these levels play on the first server of `config.json`. Without the file, or with an invalid one, the page plays its built-in levels, which are the same as in 0.5.0 ([#87](https://github.com/dominik-skorka/gomoku-web/pull/87)).
 
 Changed:
 
