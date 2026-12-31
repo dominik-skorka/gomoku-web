@@ -85,7 +85,7 @@ export function LanguageMenu() {
     e.preventDefault();
     const all = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role=menuitemradio]") ?? []);
     const at = all.indexOf(document.activeElement as HTMLElement);
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    const to = { ArrowDown: at + 1, ArrowUp: Math.max(at, 0) - 1, Home: 0, End: all.length - 1 }[e.key];
     if (to !== undefined) all[(to + all.length) % all.length]?.focus();
   };
 
@@ -119,22 +119,20 @@ export function LanguageMenu() {
         <div
           aria-hidden="true"
           data-testid="menu-layer"
-          className="fixed inset-0 z-10"
+          className="fixed inset-0 z-20"
           onClick={open ? dismissToButton : undefined}
         />
       )}
       {open && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: only hands the keys of the menu inside on
         <div
           ref={menu}
-          className="absolute top-full right-0 z-20 mt-1 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto rounded-2xl border border-line bg-surface-strong p-1.5 text-sm shadow-[var(--shadow)]"
+          // Focusable, so that the keys still work after a press on the message.
+          tabIndex={-1}
+          onKeyDown={onKeyDown}
+          className="absolute top-full right-0 z-30 mt-1 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto rounded-2xl border border-line bg-surface-strong p-1.5 text-sm shadow-[var(--shadow)]"
         >
-          <div
-            role="menu"
-            aria-label={t.language}
-            aria-busy={loading !== undefined}
-            tabIndex={-1}
-            onKeyDown={onKeyDown}
-          >
+          <div role="menu" aria-label={t.language} aria-busy={loading !== undefined} tabIndex={-1}>
             {choices.map(({ value, label, note }) => (
               <button
                 key={value ?? "browser"}

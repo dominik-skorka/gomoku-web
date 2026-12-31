@@ -23,12 +23,12 @@ const texts = (page: Page) =>
     return [...all].filter((s) => /\p{L}{2}/u.test(s));
   });
 
-/** The texts that a change of language left as they were, without names, which are the same in both. */
+/** The texts that a change of language left as they were, without names and the commit, the same in both. */
 const unchanged = async (page: Page, before: string[]) =>
   (await texts(page)).filter(
     (text) =>
       before.includes(text) &&
-      !/^(Gomoku|LinkedIn|Dominik Skórka|Changelog|OK|vs|Python:|Rust:|config\.json|\d.*)$/.test(text),
+      !/^(Gomoku|LinkedIn|Dominik Skórka|Changelog|OK|vs|Python:|Rust:|config\.json|[0-9a-f]{7,12}|\d.*)$/.test(text),
   );
 
 test("language: the menu changes every text; the choice survives a reload; back to the browser's", async ({ page }) => {
@@ -199,6 +199,21 @@ test("language: a press on the board, or an arrow key, only concerns the open me
   await expect(page.getByTestId("stone")).toHaveCount(4);
 });
 
+test("language: the notice of a new version lies under the open menu too", async ({ page }) => {
+  await page.route("**/version.json", (route) =>
+    route.fulfill({ json: { component: "web", version: "9.0.0", revision: "unknown", entry: "/assets/new.js" } }),
+  );
+  await page.goto("/");
+  const later = button(page, "Later");
+  await expect(later).toBeVisible();
+  await menuButton(page).click();
+  const box = await later.boundingBox();
+  if (!box) throw new Error("notice not visible");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole("menu")).toBeHidden();
+  await expect(later).toBeVisible();
+});
+
 test("language: closing the menu while the texts load gives the change up", async ({ page }) => {
   await page.goto("/");
   await expect(button(page, "New game")).toBeVisible();
@@ -250,8 +265,11 @@ test("language: of two choices the last one counts, and its failure is shown", a
   answer();
   await expect(page.getByText("The texts could not be loaded. Try again.")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  // A press on the message leaves the keys to the menu.
+  await page.getByText("The texts could not be loaded. Try again.").click();
   // Opened again it does not show the old failure, however it is opened.
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.getByText("The texts could not be loaded. Try again.")).toHaveCount(0);
