@@ -56,5 +56,13 @@ export default defineConfig({
   server: { proxy },
   preview: { proxy },
   build: { target: "es2023", sourcemap: true },
-  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}"],
+    // In CI the result of every test is also saved, for the release.
+    ...(process.env.CI && {
+      reporters: ["default", "github-actions", "junit"],
+      outputFile: { junit: "junit/unit.xml" },
+    }),
+  },
 });
