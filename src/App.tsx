@@ -13,8 +13,9 @@ import { NewVersion } from "./components/NewVersion";
 import { PlayerBar } from "./components/PlayerBar";
 import { ReportDialog } from "./components/ReportDialog";
 import { ResignDialog } from "./components/ResignDialog";
+import { ResultDialog } from "./components/ResultDialog";
 import { SiteVersion } from "./components/SiteVersion";
-import { Button, Card, linkClass, NewTabIcon } from "./components/ui";
+import { Button, Card, DOUBLE_CLICK_MS, linkClass, NewTabIcon } from "./components/ui";
 import { COLORS, type DefragAction, kindAt } from "./defrag/defrag";
 import { useDefrag, useIdle } from "./defrag/useDefrag";
 import { levelById, serverOf } from "./game/levels";
@@ -39,6 +40,9 @@ import { loadProblemText, statusText } from "./lib/status";
 import { useTheme } from "./lib/theme";
 
 const footerLink = `${linkClass} inline-flex min-h-6 items-center gap-1 hover:text-fg`;
+
+/** Time to see the last move and the winning line before the result covers them. */
+const RESULT_DELAY_MS = 800;
 
 const SETTINGS_KEY = "gomoku.settings";
 
@@ -148,6 +152,22 @@ export function App({ script }: { script: string }) {
   const [hint, setHint] = useState<Cell | null>(null);
   const [hintLoading, setHintLoading] = useState(false);
 
+  // The result of a game that ended here.  Not of a loaded one: its result
+  // belongs to its last move, and a window would stop whoever steps through it.
+  const [resultDue, setResultDue] = useState(false);
+  // An open dialog hides the page, and so its status line, from screen readers.
+  const [resultHeard, setResultHeard] = useState(true);
+  const { outcome, replay: fromFile } = state;
+  useEffect(() => {
+    setResultDue(false);
+    if (outcome === null || fromFile !== null) return;
+    setResultHeard(document.querySelector("dialog[open]") === null);
+    const timer = setTimeout(() => setResultDue(true), RESULT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [outcome, fromFile]);
+  // It waits for a dialog that was open when the game ended.
+  const resultOpen = resultDue && !dialogOpen && !settingsOpen && !resignOpen && about === null;
+
   // Easter egg (#120): left idle on the start screen, the board becomes a
   // disk being defragmented.  An open dialog counts as activity; a new game
   // ends it for good.  It never touches the game state.
@@ -255,6 +275,19 @@ export function App({ script }: { script: string }) {
     [newGame, dispatchDefrag],
   );
 
+  // The same players with the other colours.  "New game" keeps offering what was chosen there.
+  const rematchAt = useRef(Number.NEGATIVE_INFINITY);
+  const rematch = () => {
+    rematchAt.current = performance.now();
+    const { black, white } = state.settings;
+    newGame({ ...state.settings, black: white, white: black });
+  };
+
+  // "Rematch" uncovers the board: the second click of a double click must not play there.
+  const playCell = (cell: Cell) => {
+    if (performance.now() - rematchAt.current > DOUBLE_CLICK_MS) play(cell);
+  };
+
   const loadFile = useCallback(
     async (file: File) => {
       const read = await readRecording(file);
@@ -356,7 +389,7 @@ export function App({ script }: { script: string }) {
                 last={last}
                 winLine={winLine}
                 hint={viewing ? null : hint}
-                onPlay={play}
+                onPlay={playCell}
                 // Else the page seems to hang for who clicks the board first.
                 onStart={state.started ? null : controls.onNewGame}
                 paint={paint}
@@ -416,6 +449,22 @@ export function App({ script }: { script: string }) {
           setResignOpen(false);
         }}
         onClose={() => setResignOpen(false)}
+      />
+
+      {/* Before "New game": it has to close, and give the focus back, before that opens. */}
+      <ResultDialog
+        open={resultOpen}
+        heard={resultHeard}
+        state={state}
+        onRematch={rematch}
+        onNewGame={() => {
+          setResultDue(false);
+          setDialog("new");
+        }}
+        onClose={() => {
+          setResultDue(false);
+          setViewPly(null);
+        }}
       />
 
       <AboutDialog open={about === "about"} onClose={() => setAbout(null)} />

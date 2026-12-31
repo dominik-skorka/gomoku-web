@@ -22,7 +22,7 @@ function useNow(active: boolean, ms = 250): number {
 
 function PersonIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="size-6" fill="currentColor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="size-[55%]" fill="currentColor" aria-hidden="true">
       <circle cx="12" cy="8.5" r="4" />
       <path d="M4.5 20a7.5 7.5 0 0 1 15 0z" />
     </svg>
@@ -33,7 +33,7 @@ function EngineIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-6"
+      className="size-[55%]"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.8"
@@ -51,12 +51,13 @@ function EngineIcon() {
  * Avatar frame.  A placeholder for now (a person or an engine on the
  * colour of the player's stones); an image can take its place later.
  */
-function Avatar({ player, engine }: { player: Player; engine: boolean }) {
+export function Avatar({ player, engine, large }: { player: Player; engine: boolean; large?: boolean }) {
   return (
     <div
       data-avatar
       className={clsx(
-        "grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl ring-1 ring-line",
+        "grid shrink-0 place-items-center overflow-hidden rounded-xl ring-1 ring-line",
+        large ? "size-16" : "size-11",
         player === BLACK
           ? "bg-[radial-gradient(circle_at_35%_30%,#4b5160,#1d2028_55%,#050608)] text-white/85"
           : "bg-[radial-gradient(circle_at_35%_30%,#fff,#e9ebef_70%,#c3c8d0)] text-slate-700",
@@ -86,6 +87,18 @@ function Countdown({ at }: { at: number }) {
   return <span className="text-xs text-muted">{t.retryingIn(Math.max(0, Math.ceil((at - now) / 1000)))}</span>;
 }
 
+/** Who plays a colour: a level for an engine, else "You" or "Human". */
+export function playerOf(state: GameState, player: Player): { isEngine: boolean; name: string } {
+  const side = sideSettings(state.settings, player);
+  // A loaded game shows its players as the file names them.
+  const recorded = state.replay && (player === BLACK ? state.replay.black : state.replay.white);
+  if ((recorded ?? side).kind === "engine") {
+    const name = recorded ? (recorded.level ?? recorded.provider) : levelText(engineOf(side)).label;
+    return { isEngine: true, name };
+  }
+  return { isEngine: false, name: soleHuman(state.settings) === player && !recorded ? t.youName : t.human };
+}
+
 /**
  * One player, chess-style: avatar, name, what they are doing, and a clock
  * counting the time they have spent.  White's bar sits above the board,
@@ -106,21 +119,14 @@ export function PlayerBar({
   onChangePlayers: () => void;
 }) {
   const side = sideSettings(state.settings, player);
-  // A loaded game shows its players as the file names them.
-  const recorded = state.replay && (player === BLACK ? state.replay.black : state.replay.white);
-  const isEngine = (recorded ?? side).kind === "engine";
+  // A level renamed or deleted during the game shows here at once.
+  useLevels();
+  const { isEngine, name } = playerOf(state, player);
   const toMove = turnKind(state) !== null && sideToMove(state) === player;
   const engineSince = toMove && isEngine && engine.kind === "thinking" ? engine.since : null;
   const running = toMove && (!isEngine || engineSince !== null);
   const now = useNow(running);
   const clock = clockMs(state, player, now, engineSince);
-
-  const you = soleHuman(state.settings);
-  // A level renamed or deleted during the game shows here at once.
-  useLevels();
-  const level = engineOf(side);
-  const levelName = recorded ? (recorded.level ?? recorded.provider) : levelText(level).label;
-  const name = you === player && !recorded ? t.youName : t.human;
 
   const { outcome } = state;
   let badge: React.ReactNode = null;
@@ -170,7 +176,7 @@ export function PlayerBar({
             className="flex h-5 flex-wrap-reverse content-end overflow-hidden text-sm font-semibold"
           >
             <span className="whitespace-pre">{`${t.engineKind} · `}</span>
-            <span className="max-w-full truncate">{levelName}</span>
+            <span className="max-w-full truncate">{name}</span>
           </span>
         ) : (
           <span data-testid="player-name" className="truncate text-sm font-semibold">

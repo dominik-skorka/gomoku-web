@@ -61,3 +61,13 @@ export function statusText(state: GameState, engine: EngineStatus): string {
   if (engine.kind === "paused") return t.paused;
   return you !== null ? t.engineThinking : t.isThinking(colourName(side));
 }
+
+/** The end of a game played here: who won, or a draw, and how it ended.  Null while there is no result. */
+export function resultText(state: GameState): { title: string; reason: string } | null {
+  const { outcome, settings } = state;
+  if (outcome === null) return null;
+  if (outcome.kind === "draw") return { title: t.drawBadge, reason: t.endFull };
+  const you = soleHuman(settings);
+  const title = you === null ? t.wins(colourName(outcome.winner)) : outcome.winner === you ? t.youWon : t.youLost;
+  return { title, reason: outcome.kind === "resign" ? t.endResigned : t.endLine };
+}

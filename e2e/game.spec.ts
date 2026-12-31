@@ -56,6 +56,12 @@ const moveItems = (page: Page) =>
 
 /** The game status line for screen readers (the player bars show it visually). */
 const status = (page: Page) => page.getByTestId("game-status");
+/** The window at the end of a game. */
+const gameOver = (page: Page) => page.getByRole("dialog", { name: "Game over" });
+async function showBoard(page: Page) {
+  await gameOver(page).getByRole("button", { name: "Show board" }).click();
+  await expect(gameOver(page)).toBeHidden();
+}
 const bar = (page: Page, colour: "black" | "white") => page.getByTestId(`player-${colour}`);
 const playerName = (page: Page, colour: "black" | "white") => bar(page, colour).getByTestId("player-name");
 
@@ -79,6 +85,7 @@ test("human vs engine: five in a row wins and turns blue", async ({ page }) => {
   await expect(bar(page, "black")).toContainText("Wins");
   await expect(bar(page, "white")).not.toContainText("Wins");
   await expect(page.getByTestId("winning-stone")).toHaveCount(5);
+  await showBoard(page);
   // Only before the first game does the board open New game.
   await tap(page, 12, 12);
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -170,6 +177,7 @@ test("resign: asks first, then the computer wins and the game is over", async ({
   await expect(status(page)).toHaveText("You resigned — the computer wins");
   await expect(bar(page, "white")).toContainText("Wins");
   await expect(bar(page, "black")).toContainText("Resigned");
+  await showBoard(page);
   await expect(resign).toBeDisabled();
   await expect(page.getByRole("button", { name: "Undo" }).filter({ visible: true })).toBeDisabled();
 });
@@ -1505,6 +1513,175 @@ test.describe("the board does not move when the game ends (#128)", () => {
   });
 });
 
+// --- The end of a game --------------------------------------------------------
+
+/** Black (the human) wins with five in a row; the engine replies on row 0. */
+async function winAsBlack(page: Page) {
+  for (let i = 0; i < 5; i++) {
+    await expect(moveItems(page)).toHaveCount(2 * i);
+    await tap(page, 7, 3 + i);
+  }
+}
+const ROW_0: [number, number][] = [
+  [0, 0],
+  [0, 1],
+  [0, 2],
+  [0, 3],
+];
+
+test("game over: says who won, how, and who played whom; Show board returns to the finished game", async ({ page }) => {
+  await stubEngine(page, ROW_0);
+  await startGame(page, "Human", "Computer");
+  await winAsBlack(page);
+  const dialog = gameOver(page);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("heading")).toHaveText("You won!");
+  await expect(dialog).toContainText("Five in a row");
+  await expect(dialog.getByTestId("result-black")).toHaveText("YouBlackWins");
+  await expect(dialog.getByTestId("result-white")).toHaveText("Computer · HardWhite");
+  // Nothing that Enter would press.
+  await expect(dialog).toBeFocused();
+  // The one live region said the result; the name of the window does not repeat it.
+  await expect(status(page)).toHaveText("You won!");
+  await expect(dialog).toHaveAccessibleDescription("");
+  await showBoard(page);
+  await expect(page.getByTestId("winning-stone")).toHaveCount(5);
+  await expect(moveItems(page)).toHaveCount(9);
+
+  // Undo and win again: it opens again.
+  await page.getByRole("button", { name: "Undo" }).filter({ visible: true }).click();
+  await expect(moveItems(page)).toHaveCount(8);
+  await tap(page, 7, 7);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.waitForTimeout(1000);
+  await expect(dialog).toBeHidden();
+});
+
+test("game over: Rematch swaps the colours, New game opens its window with the last choice", async ({ page }) => {
+  const requests = await stubEngine(page, ROW_0);
+  await startGame(page, "Human", "Computer");
+  await winAsBlack(page);
+  await gameOver(page).getByRole("button", { name: "Rematch" }).click();
+  await expect(gameOver(page)).toBeHidden();
+  // The computer has Black now and starts.
+  await expect(playerName(page, "black")).toHaveText("Computer · Hard");
+  await expect(playerName(page, "white")).toHaveText("You");
+  await expect(moveItems(page)).toHaveCount(1);
+  expect(requests.at(-1)).toMatchObject({ side_to_move: 1 });
+  await expect(status(page)).toHaveText("Your move");
+
+  // Right after "Rematch" a click counts as the second of a double click.
+  await page.waitForTimeout(600);
+  await tap(page, 7, 7);
+  await expect(moveItems(page)).toHaveCount(3);
+  await page.getByRole("button", { name: "Resign" }).filter({ visible: true }).click();
+  await page.getByRole("dialog", { name: "Resign the game?" }).getByRole("button", { name: "Resign" }).click();
+  await expect(gameOver(page).getByRole("heading")).toHaveText("The computer won");
+  await expect(gameOver(page)).toContainText("By resignation");
+  await gameOver(page).getByRole("button", { name: "New game" }).click();
+  await expect(gameOver(page)).toBeHidden();
+  const newGame = page.getByRole("dialog");
+  await expect(newGame.getByRole("heading", { name: "New game" })).toBeFocused();
+  await expect(newGame.getByRole("group", { name: /Black/ }).getByRole("radio", { name: "Human" })).toBeChecked();
+  await newGame.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("game over: a game that ends behind another window waits for it to close", async ({ page }) => {
+  const line = [0, 1, 2, 3, 4].flatMap((k): [number, number][] => [
+    [7, k],
+    [0, 2 * k],
+  ]);
+  await stubEngine(page, line);
+  await startGame(page, "Computer", "Computer");
+  await page.getByRole("button", { name: "Difficulty levels" }).click();
+  await expect(status(page)).toHaveText("Black wins", { timeout: 15_000 });
+  await page.waitForTimeout(1000);
+  await expect(gameOver(page)).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(gameOver(page).getByRole("heading")).toHaveText("Black wins");
+  // The status line was hidden from screen readers when the game ended.
+  await expect(gameOver(page)).toHaveAccessibleDescription(/^Black wins\s*Five in a row$/);
+});
+
+test("game over: a double click or a held Enter on Rematch does not play in the new game", async ({ page }) => {
+  await stubEngine(page, [
+    [0, 0],
+    [0, 2],
+    [0, 4],
+  ]);
+  // The human has White, so after a rematch Black: the board waits for a move at once.
+  await startGame(page, "Computer", "Human");
+  const rematch = gameOver(page).getByRole("button", { name: "Rematch" });
+  const resign = async () => {
+    await page.getByRole("button", { name: "Resign" }).filter({ visible: true }).click();
+    await page.getByRole("dialog", { name: "Resign the game?" }).getByRole("button", { name: "Resign" }).click();
+    await expect(rematch).toBeVisible();
+  };
+  await expect(moveItems(page)).toHaveCount(1);
+  await tap(page, 7, 7);
+  await expect(moveItems(page)).toHaveCount(3);
+  await resign();
+  await page.mouse.move(0, 0);
+  const box = await rematch.boundingBox();
+  if (!box) throw new Error("button not visible");
+  const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  await page.mouse.click(...at);
+  await expect(gameOver(page)).toBeHidden();
+  await page.mouse.click(...at, { clickCount: 2 });
+  await expect(playerName(page, "black")).toHaveText("You");
+  await page.waitForTimeout(600);
+  await expect(moveItems(page)).toHaveCount(0);
+
+  // With the focus on the board, which gets it back when the window closes.
+  await tap(page, 7, 7);
+  await expect(moveItems(page)).toHaveCount(2);
+  await resign();
+  await gameOver(page).getByRole("button", { name: "Show board" }).click();
+  await startGame(page, "Computer", "Human");
+  await expect(moveItems(page)).toHaveCount(1);
+  await page.getByRole("application").focus();
+  await page.keyboard.press("Enter");
+  await expect(moveItems(page)).toHaveCount(3);
+  await resign();
+  await rematch.focus();
+  await page.keyboard.down("Enter");
+  await expect(gameOver(page)).toBeHidden();
+  await page.getByRole("application").focus();
+  await page.waitForTimeout(600);
+  await page.keyboard.down("Enter"); // a repeat: the key is still down
+  await page.waitForTimeout(200);
+  await expect(moveItems(page)).toHaveCount(0);
+  await page.keyboard.up("Enter");
+  await page.keyboard.press("Enter");
+  await expect(moveItems(page)).toHaveCount(2);
+});
+
+test.describe("game over: in Polish on a narrow, low phone", () => {
+  test.use({ locale: "pl-PL", viewport: { width: 320, height: 480 } });
+  test("everything fits", async ({ page }) => {
+    await stubEngine(page, ROW_0);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Nowa gra" }).filter({ visible: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Graj" }).click();
+    await tap(page, 7, 7);
+    await page.getByRole("button", { name: "Poddaj się" }).filter({ visible: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Poddaj", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Koniec partii" });
+    await expect(dialog).toContainText("Wygrał komputerPrzez poddanie partii");
+    await expect(dialog.getByRole("button")).toHaveText(["Rewanż", "Nowa gra", "Pokaż planszę"]);
+    const cut = await dialog.evaluate((d) =>
+      [d, ...d.querySelectorAll("*")]
+        .filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0)
+        .map((e) => e.outerHTML.slice(0, 80)),
+    );
+    expect(cut).toEqual([]);
+    expect(await dialog.evaluate((d) => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(0);
+  });
+});
+
 // --- Own levels (#251) ------------------------------------------------------
 
 test("own levels: add, name, play, delete during the game", async ({ page }) => {
@@ -1741,6 +1918,7 @@ test("save and load: a finished game comes back step by step, without asking an 
     await tap(page, 7, 3 + i);
   }
   await expect(status(page)).toHaveText(/You won!/);
+  await showBoard(page);
   const { name, text } = await saveGame(page);
   expect(name).toMatch(/^gomoku_\d{8}_\d{6}\.json$/);
   expect(JSON.parse(text)).toMatchObject({ format_version: 1, result: { winner: 1 } });
@@ -1778,6 +1956,9 @@ test("save and load: a finished game comes back step by step, without asking an 
   await button(page, "Latest move").click();
   await expect(page.getByTestId("winning-stone")).toHaveCount(5);
   await expect(status(page)).toHaveText("Black wins");
+  // A loaded game is only looked at: its end opens no window.
+  await page.waitForTimeout(1200);
+  await expect(gameOver(page)).toBeHidden();
   await expect(bar(page, "black")).toContainText("Wins");
 
   // Only looked at: nothing to play on, take back or save again.
