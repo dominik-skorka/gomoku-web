@@ -59,8 +59,10 @@ const TIME_LIMIT_MS = 10_000;
 const RELEASE = /^\d+\.\d+\.\d+(-(beta|rc)\.\d+)?$/;
 /** The website of one evening, by its date and maybe its time; only the website has such versions. */
 const NIGHTLY = /^\d+\.\d+\.\d+-nightly\.\d{8}(T\d{4})?$/;
+/** The website put together on demand, by its date and time; only the website has such versions. */
+const SNAPSHOT = /^\d+\.\d+\.\d+-snapshot\.\d{8}T\d{4}$/;
 const DEVELOPMENT = /^\d+\.\d+\.\d+-dev$/;
-export const isPublished = (version: string) => RELEASE.test(version) || NIGHTLY.test(version);
+export const isPublished = (version: string) => [RELEASE, NIGHTLY, SNAPSHOT].some((form) => form.test(version));
 export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 

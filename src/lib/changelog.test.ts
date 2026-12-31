@@ -21,6 +21,18 @@ describe("the changelog", () => {
     expect(parseChangelog(raw, "en")?.[1]?.changes).toEqual(["News."]);
   });
 
+  it("may start with a snapshot version, in English only", () => {
+    const snapshot = {
+      version: "0.6.0-snapshot.20261229T1005",
+      date: "2026-12-29",
+      changes: { en: ["Only English."] },
+    };
+    expect(parseChangelog(file(snapshot, entry()), "pl")).toEqual([
+      { version: "0.6.0-snapshot.20261229T1005", date: "2026-12-29", changes: ["Only English."] },
+      { version: "0.2.0", date: "2027-01-10", changes: ["Nowość."] },
+    ]);
+  });
+
   it("is in English where a language is missing", () => {
     expect(parseChangelog(file(entry({ changes: { en: ["News."] } })), "pl")?.[0]?.changes).toEqual(["News."]);
   });
@@ -33,6 +45,7 @@ describe("the changelog", () => {
     ["a version that is none", file(entry({ version: "../x" }))],
     ["a version in development", file(entry({ version: "0.2.0-dev" }))],
     ["a nightly version without its day", file(entry({ version: "0.5.0-nightly.1" }))],
+    ["a snapshot version without its time", file(entry({ version: "0.6.0-snapshot.20261229" }))],
     ["a date that is none", file(entry({ date: null }))],
     ["no changes", file(entry({ changes: undefined }))],
     ["an empty list of changes", file(entry({ changes: { en: [] } }))],
