@@ -118,6 +118,32 @@ test("language: the menu by keyboard; it closes on Escape, Tab and a press elsew
 });
 
 for (const colorScheme of ["light", "dark"] as const)
+  test(`language: flags beside the codes, only for the eyes, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/");
+    await expect(menuButton(page)).toHaveText("EN");
+    await expect(menuButton(page).locator("[data-flag=en]")).toBeVisible();
+    await menuButton(page).click();
+    for (const [code, name, colours] of [
+      ["en", "English", ["rgb(1, 33, 105)", "rgb(200, 16, 46)"]],
+      ["pl", "Polski", ["rgb(255, 255, 255)", "rgb(220, 20, 60)"]],
+    ] as const) {
+      // The exact name: neither flag nor code is read out.
+      const entry = item(page, name);
+      await expect(entry).toContainText(code.toUpperCase());
+      const flag = entry.locator("svg");
+      await expect(flag).toBeVisible();
+      await expect(flag).toHaveAttribute("data-flag", code);
+      await expect(flag).toHaveAttribute("aria-hidden", "true");
+      const fills = await flag.locator("[fill]").evaluateAll((all) => all.map((e) => getComputedStyle(e).fill));
+      expect(fills).toEqual(colours);
+    }
+    await item(page, "Polski").click();
+    await expect(menuButton(page)).toHaveText("PL");
+    await expect(menuButton(page).locator("[data-flag=pl]")).toBeVisible();
+  });
+
+for (const colorScheme of ["light", "dark"] as const)
   test(`language: the entry under the mouse is the highlighted one, ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto("/");
@@ -334,5 +360,20 @@ test.describe("language: on a narrow phone", () => {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(320);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
+  test("the message about a failure fits", async ({ page }) => {
+    await page.goto("/");
+    await expect(button(page, "Nowa gra")).toBeAttached();
+    await page.route("**/locales/en.json", (route) => route.fulfill({ status: 503, body: "" }));
+    await menuButton(page).click();
+    await item(page, "English").click();
+    const message = page.getByText("Nie udało się wczytać tekstów. Spróbuj ponownie.");
+    await expect(message).toBeVisible();
+    for (const part of [message, page.getByRole("menu")]) {
+      const box = await part.boundingBox();
+      if (!box) throw new Error("not visible");
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
   });
 });

@@ -292,13 +292,14 @@ that the page reads at start-up:
 | `public/config/levels-v1.json`, a copy of the file in gomoku-deploy | `/config/levels-v1.json` | `defaultLevel`, `levels[]`: `id`, `label`, `brain`, `overrides`, `typicalSeconds` (`label`, `overrides` and `typicalSeconds` are optional).  The format is defined in gomoku-deploy; fields that the page does not know are ignored |
 | `public/locales/en.json`, `pl.json` | `/locales/<lang>.json` | All UI texts; level names under `levels.<id>`, for levels without a `label` |
 
-**Language.** The menu with the globe chooses the language; the choice is kept
+**Language.** The menu with the flag chooses the language; the choice is kept
 in the browser (`gomoku.lang`).  Without one, or after "As in the browser", the
 page takes the first language of the browser that it has, else English.
 In the open menu the entry with the focus is highlighted; the mouse moves the
 focus, as the arrow keys do.
 `LANGUAGES` in `src/lib/i18n.ts` lists the languages; a new one is an entry
-there and a file in `public/locales/`.  A change reads the file, replaces the
+there, a file in `public/locales/` and a flag in `src/components/Flag.tsx`
+(decoration only, hidden from screen readers).  A change reads the file, replaces the
 texts and renders the page again without a reload, so a game, its clocks and a
 request to an engine go on.  If the file cannot be read, nothing changes and
 the menu says so; closing the menu while the file is read gives the change up.  For this a component reads `t` while it renders: a state
