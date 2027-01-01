@@ -94,6 +94,26 @@ test("about: names what is running and compares it with the manifest", async ({ 
   await expect(row(page, "Python server")).toContainText("part of this version");
 });
 
+for (const [locale, about, server] of [
+  ["en-US", "About", "Server"],
+  ["pl-PL", "O stronie", "Serwer"],
+] as const)
+  test.describe(locale, () => {
+    test.use({ locale });
+    test("about: the only server is not named", async ({ page }) => {
+      await setUp(page);
+      await stubServer(page, "", "gomoku-rs", { revision: RUST });
+      await page.route("**/config/config.json", (route) =>
+        route.fulfill({ json: { apis: [{ id: "rust", label: "Rust", base: "/" }] } }),
+      );
+      await page.goto("/");
+      await footer(page).getByRole("button", { name: about }).click();
+      const last = page.getByRole("dialog", { name: about }).getByRole("listitem").last();
+      await expect(last).toContainText("222222222222");
+      await expect(last).toHaveText(new RegExp(`^${server}0\\.1\\.0 `));
+    });
+  });
+
 test("about: by keyboard; Escape closes it and gives the focus back", async ({ page }) => {
   await setUp(page);
   await opener(page).focus();
