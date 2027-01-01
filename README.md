@@ -40,10 +40,10 @@ pnpm build        # static files in dist/
 `public/config/*.json` and `public/locales/*.json` are served with the
 page and read when it starts, so a deployment can change them without a
 rebuild (Docker: mount other files over them, see [Docker](#docker)). The copies in the bundle
-are the fallback. The menu with the globe chooses the language and remembers it
+are the fallback. The menu with the flag chooses the language and remembers it
 in the browser; without a choice the page follows the browser's language. To add
-a language, put its texts into `public/locales/<code>.json` and an entry into
-`LANGUAGES` in `src/lib/i18n.ts`. Levels can also be tuned per browser from the gear icon, and
+a language, put its texts into `public/locales/<code>.json`, an entry into
+`LANGUAGES` in `src/lib/i18n.ts` and its flag into `src/components/Flag.tsx`. Levels can also be tuned per browser from the gear icon, and
 "Add level" there makes a named copy of the level on view, to tune, rename or
 delete. "Export" turns the changes and the own levels into a `levels-v1.json`; the window
 names levels on another server, which that file cannot have.

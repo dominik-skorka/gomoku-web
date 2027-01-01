@@ -82,7 +82,8 @@ export interface Strings
 
 /**
  * The languages of the page, by their own names, in the order of the menu.
- * To add one: an entry here and its texts in `public/locales/<code>.json`.
+ * To add one: an entry here, its texts in `public/locales/<code>.json` and its
+ * flag in `components/Flag.tsx`.
  */
 export const LANGUAGES = [
   { code: "en", name: "English" },
