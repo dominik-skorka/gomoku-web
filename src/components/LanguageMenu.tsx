@@ -131,7 +131,7 @@ export function LanguageMenu() {
           // Focusable, so that the keys still work after a press on the message.
           tabIndex={-1}
           onKeyDown={onKeyDown}
-          className="absolute top-full right-0 z-30 mt-1 max-h-[calc(100dvh-5rem)] w-max min-w-64 overflow-y-auto rounded-2xl border border-line bg-surface-strong p-1.5 text-sm shadow-[var(--shadow)]"
+          className="absolute top-full right-0 z-30 mt-1 max-h-[calc(100dvh-5rem)] w-max min-w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-line bg-surface-strong p-1.5 text-sm shadow-[var(--shadow)]"
         >
           <div role="menu" aria-label={t.language} aria-busy={loading !== undefined} tabIndex={-1}>
             {choices.map(({ value, label, note }) => (
@@ -170,7 +170,8 @@ export function LanguageMenu() {
               </button>
             ))}
           </div>
-          <p role="status" className="px-3 text-red-600 not-empty:py-2 dark:text-red-400">
+          {/* As wide as the entries make the menu: a long message wraps. */}
+          <p role="status" className="w-0 min-w-full px-3 text-red-600 not-empty:py-2 dark:text-red-400">
             {failed && t.languageFailed}
           </p>
         </div>

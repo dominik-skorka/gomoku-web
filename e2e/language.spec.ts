@@ -361,4 +361,19 @@ test.describe("language: on a narrow phone", () => {
     expect(box.x + box.width).toBeLessThanOrEqual(320);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
+  test("the message about a failure fits", async ({ page }) => {
+    await page.goto("/");
+    await expect(button(page, "Nowa gra")).toBeAttached();
+    await page.route("**/locales/en.json", (route) => route.fulfill({ status: 503, body: "" }));
+    await menuButton(page).click();
+    await item(page, "English").click();
+    const message = page.getByText("Nie udało się wczytać tekstów. Spróbuj ponownie.");
+    await expect(message).toBeVisible();
+    for (const part of [message, page.getByRole("menu")]) {
+      const box = await part.boundingBox();
+      if (!box) throw new Error("not visible");
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+  });
 });
