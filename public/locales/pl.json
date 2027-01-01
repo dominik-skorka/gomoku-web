@@ -189,7 +189,7 @@
     },
     "master": {
       "label": "Mistrz",
-      "description": "Przestrzeń zagrożeń + proof-number search"
+      "description": "Głębsza alfa-beta z wyszukiwaniem wygranej"
     }
   }
 }
