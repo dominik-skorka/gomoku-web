@@ -82,5 +82,5 @@ Required checks: read them from the live ruleset (`gh api repos/{owner}/{repo}/r
 - Screenshots of a visible change, on desktop and phone.
 - Keyboard use, focus, labels and contrast of new controls.
 - Text missing in one language, or written in a component instead of the locale files.
-- Saved settings and games of earlier versions that no longer load.
+- Old stored data that breaks the page. Do not require backward compatibility (API, config formats, saved games, own levels) before the first official release, unless the issue says so.
 - Tests that depend on timing instead of on state.

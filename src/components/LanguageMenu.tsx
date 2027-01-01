@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { browserLanguage, cancelChange, changeLanguage, currentLanguage, LANGUAGES, type Lang, t } from "../lib/i18n";
+import { Flag } from "./Flag";
 import { Button, DOUBLE_CLICK_MS } from "./ui";
 
 const nameOf = (lang: Lang) => LANGUAGES.find((l) => l.code === lang)?.name;
@@ -9,7 +10,7 @@ function GlobeIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-5"
+      className="size-5 shrink-0"
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
@@ -111,7 +112,7 @@ export function LanguageMenu() {
           show();
         }}
       >
-        <GlobeIcon />
+        <Flag lang={lang} />
         {lang.toUpperCase()}
       </Button>
       {/* Not a control: Escape does the same by keyboard. */}
@@ -130,7 +131,7 @@ export function LanguageMenu() {
           // Focusable, so that the keys still work after a press on the message.
           tabIndex={-1}
           onKeyDown={onKeyDown}
-          className="absolute top-full right-0 z-30 mt-1 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto rounded-2xl border border-line bg-surface-strong p-1.5 text-sm shadow-[var(--shadow)]"
+          className="absolute top-full right-0 z-30 mt-1 max-h-[calc(100dvh-5rem)] w-max min-w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-line bg-surface-strong p-1.5 text-sm shadow-[var(--shadow)]"
         >
           <div role="menu" aria-label={t.language} aria-busy={loading !== undefined} tabIndex={-1}>
             {choices.map(({ value, label, note }) => (
@@ -146,23 +147,31 @@ export function LanguageMenu() {
                 onMouseMove={(e) => e.currentTarget.focus()}
                 onClick={() => void choose(value)}
                 className={clsx(
-                  "flex min-h-11 w-full items-center gap-1.5 rounded-xl px-3 text-left font-semibold",
+                  "flex min-h-11 w-full items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-left font-semibold",
                   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
                   choice === value ? "bg-accent/10 focus:bg-accent/25" : "focus:bg-fg/10",
                   loading === value && "svg-pulse",
                 )}
               >
+                <span className="mr-1 flex w-5.25 justify-center">{value ? <Flag lang={value} /> : <GlobeIcon />}</span>
                 {label}
+                {value && (
+                  // The name says it already.
+                  <span aria-hidden="true" className="font-normal text-muted">
+                    · {value.toUpperCase()}
+                  </span>
+                )}
                 {note && <span className="font-normal text-muted">· {note}</span>}
                 {choice === value && (
-                  <span aria-hidden="true" className="ml-auto text-accent">
+                  <span aria-hidden="true" className="ml-auto pl-1 text-accent">
                     ✓
                   </span>
                 )}
               </button>
             ))}
           </div>
-          <p role="status" className="px-3 text-red-600 not-empty:py-2 dark:text-red-400">
+          {/* As wide as the entries make the menu: a long message wraps. */}
+          <p role="status" className="w-0 min-w-full px-3 text-red-600 not-empty:py-2 dark:text-red-400">
             {failed && t.languageFailed}
           </p>
         </div>
