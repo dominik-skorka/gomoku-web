@@ -9,7 +9,7 @@
   "players": [
     {
       "stone": 1,
-      "provider": "alphabeta",
+      "provider": "threat",
       "settings": {
         "depth": 5,
         "level": "Master",
