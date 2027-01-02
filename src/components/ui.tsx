@@ -1,7 +1,9 @@
 import { clsx } from "clsx";
 import type { ComponentProps, ReactNode } from "react";
+import type { Player } from "../game/rules";
 import { useBoardLook } from "../lib/boardLook";
 import { t } from "../lib/i18n";
+import { colourName } from "../lib/status";
 import { Mark } from "./Mark";
 
 /** How long after a click opened or closed a dialog the next one can still be the second of a double click. */
@@ -61,6 +63,17 @@ export function Card({ children, className }: { children: ReactNode; className?:
     <div className={clsx("rounded-2xl border border-line bg-surface p-4 shadow-sm backdrop-blur-xl", className)}>
       {children}
     </div>
+  );
+}
+
+/** A side: its mark and its name.  X and O say their name themselves, so there only screen readers get it. */
+export function SideMark({ player, className }: { player: Player; className?: string }) {
+  const grid = useBoardLook() === "grid";
+  return (
+    <>
+      <StoneIcon stone={player} className={grid ? undefined : className} />
+      <span className={clsx(grid && "sr-only")}>{colourName(player)}</span>
+    </>
   );
 }
 

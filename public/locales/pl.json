@@ -1,6 +1,5 @@
 {
   "tagline": "Pięć w rzędzie",
-  "taglineThree": "Trzy w rzędzie",
   "game": "Gra",
   "modeGomoku": "Gomoku",
   "modeTicTacToe": "Kółko i krzyżyk",
@@ -17,7 +16,6 @@
   "draw": "Remis — plansza pełna",
   "gameOver": "Koniec partii",
   "endLine": "Pięć w rzędzie",
-  "endThree": "Trzy w rzędzie",
   "endResigned": "Przez poddanie partii",
   "endFull": "Plansza jest pełna",
   "versus": "vs",

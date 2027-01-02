@@ -400,9 +400,7 @@ export function App({ script }: { script: string }) {
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-4 sm:pt-6">
         <div className="flex items-baseline gap-3">
           <h1 className="text-2xl font-extrabold tracking-tight">Gomoku</h1>
-          <span className="hidden text-sm text-muted sm:inline">
-            {mode === "tictactoe" ? t.taglineThree : t.tagline}
-          </span>
+          {mode === "gomoku" && <span className="hidden text-sm text-muted sm:inline">{t.tagline}</span>}
         </div>
         <div className="relative flex items-center gap-1">
           <LanguageMenu />
