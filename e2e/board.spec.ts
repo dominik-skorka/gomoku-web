@@ -7,9 +7,11 @@ const item = (page: Page, name: string) => page.getByRole("menuitemradio", { nam
 const button = (page: Page, name: string) => page.getByRole("button", { name }).filter({ visible: true }).first();
 const marks = (page: Page, mark: "x" | "o") => page.getByRole("application").locator(`[data-mark=${mark}]`);
 
+const isTouch = (page: Page) => page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+
 async function choose(page: Page, name: string) {
-  await menuButton(page).click();
-  await item(page, name).click();
+  const touch = await isTouch(page);
+  for (const target of [menuButton(page), item(page, name)]) await (touch ? target.tap() : target.click());
   await expect(page.getByRole("menu")).toBeHidden();
 }
 
@@ -36,7 +38,7 @@ async function press(page: Page, row: number, col: number, dx = 0, dy = 0) {
   const at = (i: number) => (margin + 0.5 + i) / (15 + 2 * margin);
   const x = box.x + at(col + dx) * box.width;
   const y = box.y + at(row + dy) * box.height;
-  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) await page.touchscreen.tap(x, y);
+  if (await isTouch(page)) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
 }
 
