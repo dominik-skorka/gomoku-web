@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { ApiError, requestMove } from "../api/client";
 import { gamesReducer, initialGames } from "./games";
 import { engineOf, serverOf } from "./levels";
@@ -56,6 +56,9 @@ export function useGame(initial: Readonly<Record<GameMode, GameSettings>>, initi
   );
   const [speed, setSpeed] = useState<Speed>(500);
 
+  // When a server lets a game ask again; a change of the mode must not ask sooner.
+  const refused = useRef(new Map<number, { ply: number; error: ApiError; at: number }>());
+
   const engineTurn = isEngineTurn(state);
   const { gameId, grid } = state;
   const ply = state.moves.length;
@@ -79,6 +82,23 @@ export function useGame(initial: Readonly<Record<GameMode, GameSettings>>, initi
     const controller = new AbortController();
     const preset = engineOf({ preset: presetId, file });
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    // Rate limited: try again by itself once the server says it may.
+    const waitFor = (error: ApiError, at: number) => {
+      refused.current.set(gameId, { ply, error, at });
+      setEngine({ kind: "error", error, retryAt: at });
+      retryTimer = setTimeout(
+        () => {
+          refused.current.delete(gameId);
+          setAttempt((n) => n + 1);
+        },
+        Math.max(0, at - Date.now()),
+      );
+    };
+    const earlier = refused.current.get(gameId);
+    if (earlier?.ply === ply && earlier.at > Date.now()) {
+      waitFor(earlier.error, earlier.at);
+      return () => clearTimeout(retryTimer);
+    }
     const timer = setTimeout(() => {
       setEngine({ kind: "thinking", since: Date.now() });
       requestMove(
@@ -100,10 +120,8 @@ export function useGame(initial: Readonly<Record<GameMode, GameSettings>>, initi
         .catch((err: unknown) => {
           if (controller.signal.aborted) return;
           const error = err instanceof ApiError ? err : new ApiError("unavailable", undefined, String(err));
-          // Rate limited: try again by itself once the server says it may.
-          const wait = error.kind === "rate_limited" ? (error.retryAfterS ?? 10) : null;
-          setEngine({ kind: "error", error, retryAt: wait === null ? undefined : Date.now() + wait * 1000 });
-          if (wait !== null) retryTimer = setTimeout(() => setAttempt((n) => n + 1), wait * 1000);
+          if (error.kind === "rate_limited") waitFor(error, Date.now() + (error.retryAfterS ?? 10) * 1000);
+          else setEngine({ kind: "error", error });
         });
     }, delay);
     return () => {
@@ -145,7 +163,10 @@ export function useGame(initial: Readonly<Record<GameMode, GameSettings>>, initi
   );
   const undo = useCallback(() => dispatch({ type: "undo", at: Date.now() }), []);
   const resign = useCallback(() => dispatch({ type: "resign", at: Date.now() }), []);
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const retry = useCallback(() => {
+    refused.current.delete(gameId);
+    setAttempt((n) => n + 1);
+  }, [gameId]);
   const togglePause = useCallback(() => setFlow((f) => ({ paused: !f.paused, steps: 0 })), [setFlow]);
   const step = useCallback(() => setFlow((f) => ({ ...f, steps: Math.max(1, f.steps) })), [setFlow]);
 

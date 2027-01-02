@@ -205,7 +205,8 @@ reducer of `state.ts`, and the mode on view:
 
 - A hidden game stands still.  Its turn starts later by the time it was
   hidden, so nobody's clock counts that time.  The request of its engine is
-  given up, and asked again when the game is back on view.
+  given up, and asked again when the game is back on view, but not before a server
+  that limits requests allows it.
 - Game numbers are unique over both modes, so a late reply or hint reaches no
   other game.
 - The position on view, the pause of two engines and what "New game" offers

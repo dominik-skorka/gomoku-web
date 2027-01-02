@@ -24,7 +24,7 @@ import { useDefrag, useIdle } from "./defrag/useDefrag";
 import { levelById, serverOf } from "./game/levels";
 import { GAME_MODES, type GameMode, gameModeOf } from "./game/modes";
 import { type LoadProblem, readRecording, recordingName, toRecording } from "./game/recording";
-import { BLACK, type Cell, WHITE } from "./game/rules";
+import { BLACK, type Cell, type Grid, WHITE } from "./game/rules";
 import {
   canResign,
   canUndo,
@@ -64,6 +64,9 @@ function loadMode(): GameMode {
     return "gomoku";
   }
 }
+
+/** Tic-tac-toe is always drawn with X and O; gomoku as the player chose. */
+const lookOf = (mode: GameMode) => (mode === "tictactoe" ? "grid" : null);
 
 function save(key: string, value: string) {
   try {
@@ -113,7 +116,12 @@ function focusNewGame() {
 export function App({ script }: { script: string }) {
   useLanguage();
   const [initial] = useState(() => ({ gomoku: loadSettings(), tictactoe: TIC_TAC_TOE_SETTINGS }));
-  const [initialMode] = useState(loadMode);
+  const [initialMode] = useState(() => {
+    const saved = loadMode();
+    // The first rendering already has the look of its mode.
+    fixBoardLook(lookOf(saved));
+    return saved;
+  });
   const {
     mode,
     games,
@@ -136,7 +144,7 @@ export function App({ script }: { script: string }) {
   } = useGame(initial, initialMode);
   useEffect(() => save(MODE_KEY, mode), [mode]);
   // Before the browser paints: the board never shows in the look of the other mode.
-  useLayoutEffect(() => fixBoardLook(mode === "tictactoe" ? "grid" : null), [mode]);
+  useLayoutEffect(() => fixBoardLook(lookOf(mode)), [mode]);
   const [resignOpen, setResignOpen] = useState(false);
   // Position on view: null follows the game; a number shows the board after
   // that many moves without changing the game (D6: view only).  Each mode
@@ -164,7 +172,7 @@ export function App({ script }: { script: string }) {
   const [loadNote, setLoadNote] = useState<LoadProblem | "busy" | "busyOther" | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [about, setAbout] = useState<"about" | "report" | null>(null);
-  const [hint, setHint] = useState<{ gameId: number; ply: number; cell: Cell } | null>(null);
+  const [hint, setHint] = useState<{ grid: Grid; cell: Cell } | null>(null);
   const [hintLoading, setHintLoading] = useState(false);
 
   // The result of a game that ended here.  Not of a loaded one: its result
@@ -331,9 +339,7 @@ export function App({ script }: { script: string }) {
     if (file) await loadFile(file);
   };
 
-  const { gameId } = state;
   const askHint = useCallback(async () => {
-    const ply = state.moves.length;
     setHintLoading(true);
     try {
       const preset = levelById(shipped.defaultLevel);
@@ -344,15 +350,15 @@ export function App({ script }: { script: string }) {
         brain: preset.brain,
         overrides: preset.overrides,
       });
-      setHint({ gameId, ply, cell: move.cell });
+      setHint({ grid: state.grid, cell: move.cell });
     } catch {
       // A failed hint is not worth an error banner.
     } finally {
       setHintLoading(false);
     }
-  }, [state.grid, state.moves.length, gameId, side]);
+  }, [state.grid, side]);
   // One that comes late belongs to another position, perhaps of the other mode.
-  const hintCell = !viewing && hint?.gameId === gameId && hint.ply === total ? hint.cell : null;
+  const hintCell = !viewing && hint?.grid === state.grid ? hint.cell : null;
 
   const controls = {
     state,
@@ -411,7 +417,7 @@ export function App({ script }: { script: string }) {
             {statusText(barState, engine)}
           </p>
           {/* Chess-style: White's bar above the board, Black's below, each with its clock. */}
-          <div className="flex w-full max-w-[min(100%,calc(100dvh-20.5rem))] flex-col gap-2 lg:max-w-[min(100%,calc(100dvh-22.5rem))]">
+          <div className="flex w-full min-w-[min(100%,16rem)] max-w-[min(100%,calc(100dvh-20.5rem))] flex-col gap-2 lg:max-w-[min(100%,calc(100dvh-22.5rem))]">
             <ModeSwitch mode={mode} onMode={onMode} />
             <PlayerBar {...bar} player={WHITE} />
             <div className="relative aspect-square w-full rounded-[1.25rem] shadow-[var(--shadow)]">

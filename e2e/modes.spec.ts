@@ -137,6 +137,60 @@ test("modes: an engine that thinks while its game is hidden is asked again on re
   await expect(stones(page)).toHaveCount(1);
 });
 
+test("modes: a change there and back does not ask a server sooner than it allows", async ({ page }) => {
+  let asked = 0;
+  await page.route("/v1/move", (route) => {
+    asked++;
+    return route.fulfill({ status: 429, headers: { "Retry-After": "30" }, body: "{}" });
+  });
+  await page.goto("/");
+  await start(page);
+  await play(page, 7, 7, 15);
+  const retry = page.getByTestId("player-white").getByRole("button", { name: "Retry" });
+  await expect(retry).toBeVisible();
+  await switchTo(page, "Tic-tac-toe");
+  await switchTo(page, "Gomoku");
+  await expect(retry).toBeVisible();
+  expect(asked).toBe(1);
+  await retry.click();
+  await expect.poll(() => asked).toBe(2);
+});
+
+test("modes: a hint that comes after Undo and another move is not shown", async ({ page }) => {
+  let answer = () => {};
+  const asked = new Promise<void>((isAsked) =>
+    page.route("/v1/move", async (route) => {
+      const wait = new Promise<void>((done) => {
+        answer = done;
+      });
+      isAsked();
+      await wait;
+      const json = { move: { row: 0, col: 0, position: "" }, brain: "stub", settings: {}, engine: null };
+      await route.fulfill({ json });
+    }),
+  );
+  await page.goto("/");
+  await start(page, "Human");
+  await play(page, 7, 7, 15);
+  const hint = button(page, "Hint");
+  await hint.click();
+  await asked;
+  await button(page, "Undo").click();
+  await play(page, 0, 0, 15);
+  await expect(stones(page)).toHaveCount(1);
+  answer();
+  await expect(hint).toBeEnabled();
+  await expect(page.getByTestId("hint")).toHaveCount(0);
+});
+
+test("modes: both can be chosen in a low window", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/");
+  await switchTo(page, "Tic-tac-toe");
+  const box = await page.getByRole("group", { name: "Game", exact: true }).boundingBox();
+  expect(box?.width).toBeGreaterThanOrEqual(256);
+});
+
 test("modes: tic-tac-toe has X and O also with wood, which gomoku keeps", async ({ page }) => {
   await page.goto("/");
   const lines = board(page).locator("line");
