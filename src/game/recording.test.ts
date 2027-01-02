@@ -68,6 +68,16 @@ function drawCells() {
 const win = game(hve, alternate(row(7, 5), row(8, 4)));
 const unfinished = game(hve, alternate(row(7, 3), row(8, 3)));
 const resigned = gameReducer(unfinished, { type: "resign", at: START + 20_000 });
+const people: GameSettings = { size: 3, winLength: 3, black: human, white: human };
+const threeWin = game(people, alternate(row(0, 3), row(1, 2)));
+// X O X / X O O / O X X
+const threeDraw = game(
+  people,
+  alternate(
+    [0, 2, 3, 7, 8].map((i) => [Math.floor(i / 3), i % 3] as const),
+    [1, 4, 5, 6].map((i) => [Math.floor(i / 3), i % 3] as const),
+  ),
+);
 const draw = game({ ...hve, size: 5, white: human }, drawCells());
 
 function load(text: string): LoadedGame {
@@ -86,6 +96,8 @@ describe("saving", () => {
     ["web-draw", draw, "draw"],
     ["web-resigned", resigned, "resign"],
     ["web-unfinished", unfinished, undefined],
+    ["web-tictactoe-win", threeWin, "win"],
+    ["web-tictactoe-draw", threeDraw, "draw"],
   ] as const)("writes %s.json", async (name, state, outcome) => {
     expect(state.outcome?.kind).toBe(outcome);
     await expect(toRecording(state)).toMatchFileSnapshot(`fixtures/${name}.json`);
@@ -102,6 +114,8 @@ describe("loading what was saved", () => {
     ["draw", draw],
     ["resignation", resigned],
     ["unfinished game", unfinished],
+    ["win in tic-tac-toe", threeWin],
+    ["draw in tic-tac-toe", threeDraw],
   ])("gives the same %s", (_, state) => {
     const g = load(toRecording(state));
     expect(places(g.moves)).toEqual(places(state.moves));
@@ -336,6 +350,7 @@ describe("files that cannot be loaded", () => {
   it.each([
     // biome-ignore-start lint/suspicious/noExplicitAny: as above
     ["board too small", (r: any) => (r.game_config.board_size = 4)],
+    ["five in a row on 3×3", (r: any) => (r.game_config.board_size = 3)],
     ["board too large", (r: any) => (r.game_config.board_size = 26)],
     ["board not whole", (r: any) => (r.game_config.board_size = 15.5)],
     ["win length over the board", (r: any) => (r.game_config.win_length = 16)],

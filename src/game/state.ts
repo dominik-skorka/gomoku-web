@@ -1,5 +1,6 @@
 import type { EngineBuild } from "../api/client";
 import type { FileEngine } from "./fit";
+import { gameModeOf, TIC_TAC_TOE } from "./modes";
 import {
   BLACK,
   type Cell,
@@ -148,6 +149,11 @@ export const DEFAULT_SETTINGS: GameSettings = {
   black: { kind: "human", preset: "hard" },
   white: { kind: "engine", preset: "hard" },
 };
+
+const HUMAN: SideSettings = { kind: "human", preset: "hard" };
+
+/** Tic-tac-toe has no engine yet, so two people play it. */
+export const TIC_TAC_TOE_SETTINGS: GameSettings = { ...TIC_TAC_TOE, black: HUMAN, white: HUMAN };
 
 export type Mode = "human-engine" | "human-human" | "engine-engine";
 
@@ -320,12 +326,13 @@ export function canResign(state: GameState): boolean {
   return isHumanTurn(state);
 }
 
-/** The API's move request has no win length: its engines play five in a row. */
-export const ENGINE_WIN_LENGTH = 5;
+/** The engines of gomoku play five in a row. */
+const ENGINE_WIN_LENGTH = 5;
 
 /** A loaded game that is not over, from its last move. */
 export function canPlayOn(state: GameState): boolean {
-  return state.replay !== null && state.outcome === null && state.settings.winLength === ENGINE_WIN_LENGTH;
+  const played = gameModeOf(state.settings) === "tictactoe" ? TIC_TAC_TOE.winLength : ENGINE_WIN_LENGTH;
+  return state.replay !== null && state.outcome === null && state.settings.winLength === played;
 }
 
 /**

@@ -196,11 +196,31 @@ background included, goes on, and ⏭ catches up with it.  Playing from an
 earlier position is what Undo is for; it is offered only on the latest
 position (⏭ first), so it is always clear which moves it takes back.
 
+**Two games in one page** ([#103](https://github.com/dominik-skorka/gomoku-web/issues/103)):
+gomoku, and tic-tac-toe on 3×3 with three in a row (`src/game/modes.ts`).  Two
+radio buttons above the board switch between them
+(`src/components/ModeSwitch.tsx`); the last one is kept in the browser
+(`gomoku.mode`).  `src/game/games.ts` holds one game per mode, each in the
+reducer of `state.ts`, and the mode on view:
+
+- A hidden game stands still.  Its turn starts later by the time it was
+  hidden, so nobody's clock counts that time.  The request of its engine is
+  given up, and asked again when the game is back on view, but not before a server
+  that limits requests allows it.
+- Game numbers are unique over both modes, so a late reply or hint reaches no
+  other game.
+- The position on view, the pause of two engines and what "New game" offers
+  are kept per mode, while the page is open.
+- The result window opens once for each end of a game, not again on return.
+- Two people play tic-tac-toe; it has no engine, no hint, no choice of the
+  board size and no easter egg.
+
 **Two looks of the board** ([#100](https://github.com/dominik-skorka/gomoku-web/issues/100)):
 wood with stones on the intersections (the default), and a grid with X and O
 in its cells.  The choice (`src/lib/boardLook.ts`) is kept in the browser, and
 changes only the drawing and the names of the sides: in the grid X is Black,
-who moves first, and O is White.  The rules, the requests to the server and
+who moves first, and O is White.  Tic-tac-toe is always drawn as the grid (`fixBoardLook`); the
+choice stays for gomoku, and the menu says so.  The rules, the requests to the server and
 the saved games know nothing of it.  `src/lib/boardGeometry.ts` says where the
 lines and cells are; a press counts anywhere in a cell of the grid, but only
 near an intersection on wood.  The colours are tokens in `src/index.css`;
@@ -237,7 +257,9 @@ ways: `gomoku playback` shows a game saved here, and the page shows one
 recorded by the Python or the Rust CLI.  Both happen in the browser; no
 file reaches a server.  A game can be saved at any moment, but loaded only
 while none is being played, so loading never costs a game in progress.
-The file is untrusted: its size, structure, every move and the result are
+The board of the file decides the mode: 3×3 is tic-tac-toe, 5×5 to 25×25
+gomoku, and loading shows that mode.  If a game is being played there, the
+page says so and loads nothing.  The file is untrusted: its size, structure, every move and the result are
 checked against the rules before the game on screen is replaced.
 
 Where the browser has the dialogs of the
@@ -264,8 +286,8 @@ move, no engine is asked and no clock runs, while the board, the move list
 and the navigation work as in any game.  It opens at its first move and
 shows the result at the last one.  If it is not over, **Play on** asks who
 plays each colour and turns it into an ordinary game from its last move.
-The API's move request has no win length, so only games of five in a row
-can be played on.
+Only games of five in a row and tic-tac-toe can be played on: the engines
+play no other.
 
 **Playing on with an engine of the file** (`src/game/fit.ts`).  The
 dialog offers "As in the file", and asks the servers about it when it opens.

@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, useCallback, useId, useMemo, useRef, useState } from "react";
+import { gameModeOf } from "../game/modes";
 import { BLACK, type Cell, EMPTY, type Grid, isLegal, type Player, positionLabel } from "../game/rules";
 import { boardGeometry, cellAtPoint } from "../lib/boardGeometry";
 import { useBoardLook } from "../lib/boardLook";
@@ -136,7 +137,7 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null,
       viewBox={`0 0 ${span} ${span}`}
       className="block h-full w-full touch-manipulation select-none outline-none [-webkit-touch-callout:none]"
       role="application"
-      aria-label={`${t.boardLabel} ${size}×${size}`}
+      aria-label={`${gameModeOf({ size }) === "tictactoe" ? t.boardLabelTicTacToe : t.boardLabel} ${size}×${size}`}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the board is an interactive widget (role=application)
       tabIndex={0}
       onPointerMove={onPointerMove}
@@ -237,6 +238,7 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null,
           />
         ) : (
           <circle
+            data-testid="hint"
             className="svg-pulse"
             cx={x(hint.col)}
             cy={x(hint.row)}

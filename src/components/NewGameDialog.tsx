@@ -2,6 +2,7 @@ import { clsx } from "clsx";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { checkEngine, type Fit, type SettingValue } from "../game/fit";
 import { type Level, levelById, levelText, serverOf, useLevels } from "../game/levels";
+import { gameModeOf } from "../game/modes";
 import { BLACK, type Player, WHITE } from "../game/rules";
 import type { GameSettings, PlayerKind, RecordedPlayer, SideSettings } from "../game/state";
 import { apiServers } from "../lib/config";
@@ -17,6 +18,8 @@ interface Props {
   playOn?: boolean;
   /** The players of the loaded game: with `playOn`, its engines are offered as the file has them. */
   filePlayers?: { readonly black?: RecordedPlayer; readonly white?: RecordedPlayer };
+  /** Whether engines can play this game; else two people do. */
+  engines: boolean;
   initial: GameSettings;
   onStart: (settings: GameSettings) => void;
   onClose: () => void;
@@ -112,12 +115,14 @@ function SidePicker({
   player,
   value,
   file,
+  engines,
   onChange,
 }: {
   player: Player;
   value: SideSettings;
   /** The engine that played this colour in the loaded game. */
   file: FileCheck | null;
+  engines: boolean;
   onChange: (v: SideSettings) => void;
 }) {
   const name = player === BLACK ? "black" : "white";
@@ -137,12 +142,20 @@ function SidePicker({
       </legend>
       <div className="grid grid-cols-2 gap-2">
         {(["human", "engine"] as PlayerKind[]).map((kind) => (
-          <label key={kind} className={clsx(option(value.kind === kind), "justify-center py-2")}>
+          <label
+            key={kind}
+            className={clsx(
+              option(value.kind === kind),
+              "justify-center py-2",
+              kind === "engine" && !engines && "pointer-events-none opacity-40",
+            )}
+          >
             <input
               type="radio"
               name={`${name}-kind`}
               className="sr-only"
               checked={value.kind === kind}
+              disabled={kind === "engine" && !engines}
               onChange={() => onChange({ ...value, kind })}
             />
             <span className="font-semibold">{kind === "human" ? t.human : t.engineKind}</span>
@@ -205,7 +218,7 @@ function SidePicker({
 }
 
 /** Native <dialog>: focus trap, Esc and backdrop for free, works on every mobile browser. */
-export function NewGameDialog({ open, playOn = false, filePlayers, initial, onStart, onClose }: Props) {
+export function NewGameDialog({ open, playOn = false, filePlayers, engines, initial, onStart, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -220,14 +233,15 @@ export function NewGameDialog({ open, playOn = false, filePlayers, initial, onSt
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) {
-      setSettings(initial);
+      const side = (s: SideSettings): SideSettings => (engines ? s : { ...s, kind: "human" });
+      setSettings({ ...initial, black: side(initial.black), white: side(initial.white) });
       d.showModal();
       openedAt.current = performance.now();
       // The browser would choose the first radio button, and Safari would draw
       // its focus ring as a second frame around the chosen "Human".
       titleRef.current?.focus();
     } else if (!open && d.open) d.close();
-  }, [open, initial]);
+  }, [open, initial, engines]);
 
   // A double click on the board: its second click must not close the dialog,
   // change a player, open a list or take the focus from the title.
@@ -277,17 +291,19 @@ export function NewGameDialog({ open, playOn = false, filePlayers, initial, onSt
             player={BLACK}
             value={settings.black}
             file={blackFile}
+            engines={engines}
             onChange={(black) => setSettings((s) => ({ ...s, black }))}
           />
           <SidePicker
             player={WHITE}
             value={settings.white}
             file={whiteFile}
+            engines={engines}
             onChange={(white) => setSettings((s) => ({ ...s, white }))}
           />
         </div>
 
-        {!playOn && (
+        {!playOn && gameModeOf(settings) === "gomoku" && (
           <fieldset>
             <legend className="mb-2 text-sm font-semibold text-muted">{t.boardSize}</legend>
             <div className="grid grid-cols-3 gap-2">

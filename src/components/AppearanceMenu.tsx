@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { BLACK, WHITE } from "../game/rules";
-import { BOARD_LOOKS, type BoardLook, chooseBoardLook, useBoardLook } from "../lib/boardLook";
+import { BOARD_LOOKS, type BoardLook, chooseBoardLook, useChosenBoardLook } from "../lib/boardLook";
 import { t } from "../lib/i18n";
 import { THEMES, type ThemeChoice } from "../lib/theme";
 import { Mark } from "./Mark";
@@ -60,8 +60,17 @@ function LookIcon({ look }: { look: BoardLook }) {
 }
 
 /** Chooses the colours of the page and the look of the board. */
-export function AppearanceMenu({ theme, onTheme }: { theme: ThemeChoice; onTheme: (theme: ThemeChoice) => void }) {
-  const look = useBoardLook();
+export function AppearanceMenu({
+  theme,
+  onTheme,
+  lookNote,
+}: {
+  theme: ThemeChoice;
+  onTheme: (theme: ThemeChoice) => void;
+  /** Why the chosen board is not the one on view. */
+  lookNote: string | null;
+}) {
+  const look = useChosenBoardLook();
   const themes = { system: t.themeSystem, light: t.themeLight, dark: t.themeDark };
   const looks = { wood: t.boardWood, grid: t.boardGrid };
   const entry = (picture: ReactNode, label: string) => (
@@ -76,6 +85,7 @@ export function AppearanceMenu({ theme, onTheme }: { theme: ThemeChoice; onTheme
       buttonLabel={`${t.appearance}: ${themes[theme]}, ${looks[look]}`}
       button={<ThemeIcon choice={theme} />}
       icon
+      note={lookNote}
       groups={[
         {
           heading: t.theme,
