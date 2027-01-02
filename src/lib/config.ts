@@ -14,7 +14,7 @@ import bundled from "../../public/config/config.json";
 export interface ApiConfig {
   /** Stable key: levels and saved settings name their server by it. */
   readonly id: string;
-  /** Name shown to the player; a proper name, so not translated. */
+  /** Name shown to the player where there are several servers; a proper name, so not translated. */
   readonly label: string;
   /** Base URL, before `/v1`: `/` for the page's own origin. */
   readonly base: string;
