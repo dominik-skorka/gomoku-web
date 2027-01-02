@@ -1,8 +1,16 @@
 import { clsx } from "clsx";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { checkEngine, type Fit, type SettingValue } from "../game/fit";
-import { type Level, levelById, levelText, serverOf, useLevels } from "../game/levels";
-import { gameModeOf } from "../game/modes";
+import {
+  type Level,
+  levelOf,
+  levelText,
+  serverOf,
+  TIC_TAC_TOE_BRAIN,
+  TIC_TAC_TOE_LEVELS,
+  useLevels,
+} from "../game/levels";
+import { type GameMode, gameModeOf } from "../game/modes";
 import { BLACK, type Player, WHITE } from "../game/rules";
 import type { GameSettings, PlayerKind, RecordedPlayer, SideSettings } from "../game/state";
 import { apiServers } from "../lib/config";
@@ -18,8 +26,6 @@ interface Props {
   playOn?: boolean;
   /** The players of the loaded game: with `playOn`, its engines are offered as the file has them. */
   filePlayers?: { readonly black?: RecordedPlayer; readonly white?: RecordedPlayer };
-  /** Whether engines can play this game; else two people do. */
-  engines: boolean;
   initial: GameSettings;
   onStart: (settings: GameSettings) => void;
   onClose: () => void;
@@ -32,8 +38,9 @@ const option = (active: boolean) =>
     active ? "border-accent bg-accent/10 ring-1 ring-accent hover:bg-accent/20" : "border-line hover:bg-hover",
   );
 
-/** What tells a level apart besides its name: its think time or, if unknown, its engine. */
+/** What tells a level apart besides its name: its think time or, if unknown, its engine; in tic-tac-toe how it plays. */
 function levelHint(level: Level): string {
+  if (level.brain === TIC_TAC_TOE_BRAIN) return levelText(level).description;
   if (level.typicalSeconds !== undefined) return t.seconds(level.typicalSeconds);
   return apiServers().length > 1 ? `${level.brain} (${serverOf(level).label})` : level.brain;
 }
@@ -115,21 +122,22 @@ function SidePicker({
   player,
   value,
   file,
-  engines,
+  mode,
   onChange,
 }: {
   player: Player;
   value: SideSettings;
   /** The engine that played this colour in the loaded game. */
   file: FileCheck | null;
-  engines: boolean;
+  mode: GameMode;
   onChange: (v: SideSettings) => void;
 }) {
   const name = player === BLACK ? "black" : "white";
-  const levels = useLevels();
+  const ofGomoku = useLevels();
+  const levels = mode === "tictactoe" ? TIC_TAC_TOE_LEVELS : ofGomoku;
   const list = useRef<HTMLSelectElement>(null);
   // The default level if the chosen one no longer exists.
-  const chosen = levelById(value.preset);
+  const chosen = levelOf(mode, value.preset);
   const asInFile = file !== null && value.preset === "";
   const usable = file?.fit === null || file?.fit?.kind === "fits";
   const notes = asInFile ? fitNotes(file) : [];
@@ -142,20 +150,12 @@ function SidePicker({
       </legend>
       <div className="grid grid-cols-2 gap-2">
         {(["human", "engine"] as PlayerKind[]).map((kind) => (
-          <label
-            key={kind}
-            className={clsx(
-              option(value.kind === kind),
-              "justify-center py-2",
-              kind === "engine" && !engines && "pointer-events-none opacity-40",
-            )}
-          >
+          <label key={kind} className={clsx(option(value.kind === kind), "justify-center py-2")}>
             <input
               type="radio"
               name={`${name}-kind`}
               className="sr-only"
               checked={value.kind === kind}
-              disabled={kind === "engine" && !engines}
               onChange={() => onChange({ ...value, kind })}
             />
             <span className="font-semibold">{kind === "human" ? t.human : t.engineKind}</span>
@@ -218,7 +218,7 @@ function SidePicker({
 }
 
 /** Native <dialog>: focus trap, Esc and backdrop for free, works on every mobile browser. */
-export function NewGameDialog({ open, playOn = false, filePlayers, engines, initial, onStart, onClose }: Props) {
+export function NewGameDialog({ open, playOn = false, filePlayers, initial, onStart, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -226,6 +226,7 @@ export function NewGameDialog({ open, playOn = false, filePlayers, engines, init
   const [settings, setSettings] = useState(initial);
   const blackFile = useFileCheck(open && playOn, filePlayers?.black);
   const whiteFile = useFileCheck(open && playOn, filePlayers?.white);
+  const mode = gameModeOf(settings);
   const black = resolved(settings.black, blackFile);
   const white = resolved(settings.white, whiteFile);
 
@@ -233,15 +234,14 @@ export function NewGameDialog({ open, playOn = false, filePlayers, engines, init
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) {
-      const side = (s: SideSettings): SideSettings => (engines ? s : { ...s, kind: "human" });
-      setSettings({ ...initial, black: side(initial.black), white: side(initial.white) });
+      setSettings(initial);
       d.showModal();
       openedAt.current = performance.now();
       // The browser would choose the first radio button, and Safari would draw
       // its focus ring as a second frame around the chosen "Human".
       titleRef.current?.focus();
     } else if (!open && d.open) d.close();
-  }, [open, initial, engines]);
+  }, [open, initial]);
 
   // A double click on the board: its second click must not close the dialog,
   // change a player, open a list or take the focus from the title.
@@ -291,19 +291,19 @@ export function NewGameDialog({ open, playOn = false, filePlayers, engines, init
             player={BLACK}
             value={settings.black}
             file={blackFile}
-            engines={engines}
+            mode={mode}
             onChange={(black) => setSettings((s) => ({ ...s, black }))}
           />
           <SidePicker
             player={WHITE}
             value={settings.white}
             file={whiteFile}
-            engines={engines}
+            mode={mode}
             onChange={(white) => setSettings((s) => ({ ...s, white }))}
           />
         </div>
 
-        {!playOn && gameModeOf(settings) === "gomoku" && (
+        {!playOn && mode === "gomoku" && (
           <fieldset>
             <legend className="mb-2 text-sm font-semibold text-muted">{t.boardSize}</legend>
             <div className="grid grid-cols-3 gap-2">

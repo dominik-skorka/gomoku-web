@@ -204,6 +204,18 @@
     "master": {
       "label": "Mistrz",
       "description": "Głębsza alfa-beta z wyszukiwaniem wygranej"
+    },
+    "tictactoe-easy": {
+      "label": "Łatwy",
+      "description": "gra losowo"
+    },
+    "tictactoe-medium": {
+      "label": "Średni",
+      "description": "wygrywa lub blokuje"
+    },
+    "tictactoe-hard": {
+      "label": "Trudny",
+      "description": "nie przegrywa"
     }
   }
 }

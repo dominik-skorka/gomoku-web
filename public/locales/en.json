@@ -204,6 +204,18 @@
     "master": {
       "label": "Master",
       "description": "Deeper alpha-beta with forced-win search"
+    },
+    "tictactoe-easy": {
+      "label": "Easy",
+      "description": "plays at random"
+    },
+    "tictactoe-medium": {
+      "label": "Medium",
+      "description": "wins or blocks"
+    },
+    "tictactoe-hard": {
+      "label": "Hard",
+      "description": "never loses"
     }
   }
 }

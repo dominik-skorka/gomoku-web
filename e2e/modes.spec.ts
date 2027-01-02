@@ -17,10 +17,13 @@ async function switchTo(page: Page, name: "Gomoku" | "Tic Tac Toe") {
   await expect(mode(page, name)).toBeChecked();
 }
 
-async function start(page: Page, white?: "Human" | "Computer") {
+async function start(page: Page, second: "Human" | "Computer" = "Computer") {
   await button(page, "New game").click();
   const dialog = page.getByRole("dialog");
-  if (white) await dialog.getByRole("group", { name: "White" }).getByText(white, { exact: true }).click();
+  await dialog
+    .getByRole("group", { name: /^(White|O)$/ })
+    .getByText(second, { exact: true })
+    .click();
   await dialog.getByRole("button", { name: "Start" }).click();
   await expect(dialog).toBeHidden();
 }
@@ -53,7 +56,7 @@ test("modes: two people play tic-tac-toe to a win and to a draw", async ({ page 
   await button(page, "New game").click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("group", { name: "Board" })).toHaveCount(0);
-  await expect(dialog.getByRole("radio", { name: "Computer" }).first()).toBeDisabled();
+  await dialog.getByRole("group", { name: "O", exact: true }).getByText("Human", { exact: true }).click();
   await dialog.getByRole("button", { name: "Start" }).click();
 
   await playAll(page, WIN);
@@ -96,7 +99,7 @@ test("modes: the gomoku game waits, and its clock stands", async ({ page }) => {
   await expect(stones(page)).toHaveCount(1);
   await page.clock.runFor(5000);
   await switchTo(page, "Tic Tac Toe");
-  await start(page);
+  await start(page, "Human");
   await playAll(page, [[1, 1]]);
   await page.clock.runFor(120_000);
   await switchTo(page, "Gomoku");
@@ -124,7 +127,7 @@ test("modes: an engine that thinks while its game is hidden is asked again on re
   await play(page, 7, 7, 15);
   await expect.poll(() => asked).toBe(1);
   await switchTo(page, "Tic Tac Toe");
-  await start(page);
+  await start(page, "Human");
   waiting[0]?.();
   await playAll(page, [[1, 1]]);
   await switchTo(page, "Gomoku");
@@ -199,7 +202,7 @@ test("modes: tic-tac-toe has X and O also with wood, which gomoku keeps", async 
   await menu.click();
   await expect(page.getByText("Tic Tac Toe always has the grid.")).toBeVisible();
   await page.keyboard.press("Escape");
-  await start(page);
+  await start(page, "Human");
   await playAll(page, [[0, 0], [2, 2]]); // biome-ignore format: one line
   await expect(board(page).locator("[data-mark=x]")).toHaveCount(1);
   await expect(board(page).locator("[data-mark=o]")).toHaveCount(1);
@@ -212,7 +215,7 @@ test("modes: tic-tac-toe has X and O also with wood, which gomoku keeps", async 
 test("modes: a file of the other game changes the mode, unless a game is played there", async ({ page }) => {
   await page.goto("/");
   await switchTo(page, "Tic Tac Toe");
-  await start(page);
+  await start(page, "Human");
   await playAll(page, WIN.slice(0, 3));
   const download = page.waitForEvent("download");
   await page.evaluate(() => Object.assign(window, { showSaveFilePicker: undefined, showOpenFilePicker: undefined }));

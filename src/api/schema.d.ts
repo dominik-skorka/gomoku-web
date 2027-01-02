@@ -192,6 +192,11 @@ export interface components {
             } | null;
             /** @description The side to play: 1 black, 2 white. */
             side_to_move: components["schemas"]["Stone"];
+            /**
+             * @description Stones in a row that win. A brain plays only the games it is made for, mostly five in a row; any other is refused with `unsupported_game`.
+             * @default 5
+             */
+            win_length?: number;
         };
         /** @description The chosen move. */
         MoveResponse: {
@@ -214,7 +219,7 @@ export interface components {
             status: number;
             /** @description What went wrong, for a person. The text may change. */
             detail: string;
-            /** @description What went wrong, for a program: `not_found`, `method_not_allowed`, `unsupported_version`, `body_too_large`, `invalid_body`, `invalid_side_to_move`, `board_full`, `unknown_brain`, `brain_resolution_failed`, `invalid_brain_overrides`, `rate_limit_exceeded`, `server_busy` or `internal_error`. New codes may be added: treat an unknown one by its `status`. */
+            /** @description What went wrong, for a program: `not_found`, `method_not_allowed`, `unsupported_version`, `body_too_large`, `invalid_body`, `invalid_side_to_move`, `board_full`, `unsupported_game`, `unknown_brain`, `brain_resolution_failed`, `invalid_brain_overrides`, `rate_limit_exceeded`, `server_busy` or `internal_error`. New codes may be added: treat an unknown one by its `status`. */
             code: string;
             /** @description With `invalid_body`: everything that is wrong with the body. */
             errors?: components["schemas"]["InvalidField"][];
@@ -431,7 +436,7 @@ export interface operations {
             };
             404: components["responses"]["UnknownBrain"];
             413: components["responses"]["BodyTooLarge"];
-            /** @description No move can be played for this request (codes `invalid_body`, `invalid_side_to_move`, `board_full`, `invalid_brain_overrides`, `brain_resolution_failed`). */
+            /** @description No move can be played for this request (codes `invalid_body`, `invalid_side_to_move`, `board_full`, `unsupported_game`, `invalid_brain_overrides`, `brain_resolution_failed`). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -485,7 +490,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["BodyTooLarge"];
-            /** @description The body is not a valid request (codes `invalid_body`, `invalid_side_to_move`). */
+            /** @description The body is not a valid request (codes `invalid_body`, `invalid_side_to_move`), or the board is smaller than 5x5 (`unsupported_game`). */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -18,6 +18,7 @@ import {
   resetAllLevels,
   serverOf,
   setLevelChange,
+  TIC_TAC_TOE_BRAIN,
   useLevels,
 } from "../game/levels";
 import { type ApiConfig, apiServers, config } from "../lib/config";
@@ -631,7 +632,8 @@ export function LevelSettingsDialog({ open, onClose }: { open: boolean; onClose:
       queryFn: async () => {
         const { data, error } = await apiClient(server.base).GET("/v1/brains");
         if (!data) throw new Error(JSON.stringify(error));
-        return data.brains;
+        // These are levels of gomoku.
+        return data.brains.filter((b) => b.name !== TIC_TAC_TOE_BRAIN);
       },
     })),
   });

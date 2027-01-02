@@ -212,8 +212,15 @@ reducer of `state.ts`, and the mode on view:
 - The position on view, the pause of two engines and what "New game" offers
   are kept per mode, while the page is open.
 - The result window opens once for each end of a game, not again on return.
-- Two people play tic-tac-toe; it has no engine, no hint, no choice of the
-  board size and no easter egg.
+- Tic-tac-toe has no choice of the board size and no easter egg.
+
+Each colour of tic-tac-toe is a human or an engine, as in gomoku.  The engine is
+`tictactoe` of gomoku-rs, at one of its three levels (`TIC_TAC_TOE_LEVELS` in
+`src/game/levels.ts`).  These belong to the page: `levels-v1.json` and the window
+"Difficulty levels" are about gomoku, so that window does not offer this engine.
+Their ids (`tictactoe-hard`) differ from those of gomoku, so the id in a side's
+settings says enough.  A new game is against Medium, because nobody can beat
+Hard; the hint asks Hard.
 
 **Two looks of the board** ([#100](https://github.com/dominik-skorka/gomoku-web/issues/100)):
 wood with stones on the intersections (the default), and a grid with X and O
@@ -287,7 +294,7 @@ and the navigation work as in any game.  It opens at its first move and
 shows the result at the last one.  If it is not over, **Play on** asks who
 plays each colour and turns it into an ordinary game from its last move.
 Only games of five in a row and tic-tac-toe can be played on: the engines
-play no other.
+play no other.  A request for a move names the game in `win_length`.
 
 **Playing on with an engine of the file** (`src/game/fit.ts`).  The
 dialog offers "As in the file", and asks the servers about it when it opens.

@@ -150,10 +150,11 @@ export const DEFAULT_SETTINGS: GameSettings = {
   white: { kind: "engine", preset: "hard" },
 };
 
-const HUMAN: SideSettings = { kind: "human", preset: "hard" };
-
-/** Tic-tac-toe has no engine yet, so two people play it. */
-export const TIC_TAC_TOE_SETTINGS: GameSettings = { ...TIC_TAC_TOE, black: HUMAN, white: HUMAN };
+export const TIC_TAC_TOE_SETTINGS: GameSettings = {
+  ...TIC_TAC_TOE,
+  black: { kind: "human", preset: "tictactoe-medium" },
+  white: { kind: "engine", preset: "tictactoe-medium" },
+};
 
 export type Mode = "human-engine" | "human-human" | "engine-engine";
 

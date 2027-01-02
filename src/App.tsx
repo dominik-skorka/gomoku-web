@@ -21,7 +21,7 @@ import { SiteVersion } from "./components/SiteVersion";
 import { Button, Card, DOUBLE_CLICK_MS, linkClass, NewTabIcon } from "./components/ui";
 import { COLORS, type DefragAction, kindAt } from "./defrag/defrag";
 import { useDefrag, useIdle } from "./defrag/useDefrag";
-import { levelById, serverOf } from "./game/levels";
+import { hintLevel, levelOf, serverOf } from "./game/levels";
 import { GAME_MODES, type GameMode, gameModeOf } from "./game/modes";
 import { type LoadProblem, readRecording, recordingName, toRecording } from "./game/recording";
 import { BLACK, type Cell, type Grid, WHITE } from "./game/rules";
@@ -34,6 +34,7 @@ import {
   migrateSettings,
   type Outcome,
   replay,
+  type SideSettings,
   sideToMove,
   TIC_TAC_TOE_SETTINGS,
 } from "./game/state";
@@ -43,7 +44,6 @@ import { fixBoardLook, useBoardLook } from "./lib/boardLook";
 import { config } from "./lib/config";
 import { openGameFile, saveGameFile } from "./lib/gameFile";
 import { t, useLanguage } from "./lib/i18n";
-import { shipped } from "./lib/shippedLevels";
 import { loadProblemText, statusText } from "./lib/status";
 import { useTheme } from "./lib/theme";
 
@@ -52,7 +52,7 @@ const footerLink = `${linkClass} inline-flex min-h-6 items-center gap-1 hover:te
 /** Time to see the last move and the winning line before the result covers them. */
 const RESULT_DELAY_MS = 800;
 
-const SETTINGS_KEY = "gomoku.settings";
+const SETTINGS_KEYS = { gomoku: "gomoku.settings", tictactoe: "gomoku.settings.tictactoe" } as const;
 const MODE_KEY = "gomoku.mode";
 
 function loadMode(): GameMode {
@@ -76,14 +76,23 @@ function save(key: string, value: string) {
   }
 }
 
-function loadSettings(): GameSettings {
+/** What was saved by "New game", or null. */
+function savedSettings(mode: GameMode): unknown {
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    return migrateSettings(raw ? JSON.parse(raw) : null);
+    return JSON.parse(localStorage.getItem(SETTINGS_KEYS[mode]) ?? "null");
   } catch {
-    // storage blocked or unreadable: fall back to defaults
-    return migrateSettings(null);
+    // storage blocked or unreadable: the defaults
+    return null;
   }
+}
+
+/** The saved players of tic-tac-toe; its board and its levels are fixed. */
+function loadTicTacToe(): GameSettings {
+  const saved = savedSettings("tictactoe");
+  if (saved === null) return TIC_TAC_TOE_SETTINGS;
+  const { black, white } = migrateSettings(saved);
+  const side = ({ kind, preset }: SideSettings) => ({ kind, preset: levelOf("tictactoe", preset).id });
+  return { ...TIC_TAC_TOE_SETTINGS, black: side(black), white: side(white) };
 }
 
 function GearIcon() {
@@ -115,7 +124,7 @@ function focusNewGame() {
 /** `script`: the path of the script that runs this page (see `NewVersion`). */
 export function App({ script }: { script: string }) {
   useLanguage();
-  const [initial] = useState(() => ({ gomoku: loadSettings(), tictactoe: TIC_TAC_TOE_SETTINGS }));
+  const [initial] = useState(() => ({ gomoku: migrateSettings(savedSettings("gomoku")), tictactoe: loadTicTacToe() }));
   const [initialMode] = useState(() => {
     const saved = loadMode();
     // The first rendering already has the look of its mode.
@@ -293,7 +302,7 @@ export function App({ script }: { script: string }) {
 
   const startGame = useCallback(
     (settings: GameSettings) => {
-      if (mode === "gomoku") save(SETTINGS_KEY, JSON.stringify(settings));
+      save(SETTINGS_KEYS[mode], JSON.stringify(settings));
       dispatchDefrag({ type: "exit" });
       setChosen((all) => ({ ...all, [mode]: settings }));
       newGame(settings);
@@ -342,10 +351,11 @@ export function App({ script }: { script: string }) {
   const askHint = useCallback(async () => {
     setHintLoading(true);
     try {
-      const preset = levelById(shipped.defaultLevel);
+      const preset = hintLevel(mode);
       const move = await requestMove({
         apiBase: serverOf(preset).base,
         grid: state.grid,
+        winLength: state.settings.winLength,
         sideToMove: side,
         brain: preset.brain,
         overrides: preset.overrides,
@@ -356,15 +366,14 @@ export function App({ script }: { script: string }) {
     } finally {
       setHintLoading(false);
     }
-  }, [state.grid, side]);
+  }, [mode, state.grid, state.settings.winLength, side]);
   // One that comes late belongs to another position, perhaps of the other mode.
   const hintCell = !viewing && hint?.grid === state.grid ? hint.cell : null;
 
   const controls = {
     state,
     canUndo: canUndo(state) && !viewing,
-    // No engine plays tic-tac-toe yet.
-    canHint: mode === "gomoku" && humanTurn && !hintLoading && !viewing,
+    canHint: humanTurn && !hintLoading && !viewing,
     canResign: canResign(state),
     paused,
     speed,
@@ -521,7 +530,6 @@ export function App({ script }: { script: string }) {
           white: state.replay?.white ?? state.settings.white.file?.source,
         }}
         initial={dialog === "playOn" ? state.settings : chosen[mode]}
-        engines={mode === "gomoku"}
         onStart={(settings) => {
           if (dialog !== "playOn") return startGame(settings);
           playedOn.current = true;

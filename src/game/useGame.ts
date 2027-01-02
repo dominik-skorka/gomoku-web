@@ -62,6 +62,7 @@ export function useGame(initial: Readonly<Record<GameMode, GameSettings>>, initi
   const engineTurn = isEngineTurn(state);
   const { gameId, grid } = state;
   const ply = state.moves.length;
+  const { winLength } = state.settings;
   const side = sideToMove(state);
   const { preset: presetId, file } = sideSettings(state.settings, side);
   const selfPlay = modeOf(state.settings) === "engine-engine";
@@ -102,7 +103,14 @@ export function useGame(initial: Readonly<Record<GameMode, GameSettings>>, initi
     const timer = setTimeout(() => {
       setEngine({ kind: "thinking", since: Date.now() });
       requestMove(
-        { apiBase: serverOf(preset).base, grid, sideToMove: side, brain: preset.brain, overrides: preset.overrides },
+        {
+          apiBase: serverOf(preset).base,
+          grid,
+          winLength,
+          sideToMove: side,
+          brain: preset.brain,
+          overrides: preset.overrides,
+        },
         controller.signal,
       )
         .then((move) => {

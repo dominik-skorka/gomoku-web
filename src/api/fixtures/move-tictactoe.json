@@ -1,0 +1,22 @@
+{
+  "status": 200,
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": {
+    "move": {
+      "row": 0,
+      "col": 2,
+      "position": "C1"
+    },
+    "brain": "tictactoe",
+    "settings": {
+      "strength": "medium"
+    },
+    "engine": {
+      "name": "gomoku-rs",
+      "version": "0.3.0",
+      "revision": "unknown"
+    }
+  }
+}
