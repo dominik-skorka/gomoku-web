@@ -15,7 +15,10 @@
   }
 }
 
-/* Design tokens.  Light by default, dark via the OS or an explicit choice. */
+/*
+ * Design tokens.  Light by default, dark via the OS or an explicit choice.
+ * --board-*, --grid, --label: the wooden board; --paper-*, --mark-*, --cell-*: the grid with X and O.
+ */
 :root {
   color-scheme: light;
   --bg: #f4efe6;
@@ -32,6 +35,14 @@
   --grid: rgb(84 52 18 / 0.62);
   --label: rgb(84 52 18 / 0.7);
   --win: #3b82f6;
+  --paper-a: #fffdf8;
+  --paper-b: #fbf5ea;
+  --paper-line: #e0d3bf;
+  --paper-label: #857560;
+  --mark-x: #3a332b;
+  --mark-o: #c2410c;
+  --cell-last: #fbd08a;
+  --cell-won: #c4e4b4;
   --shadow: 0 20px 50px -20px rgb(80 50 10 / 0.45);
 }
 
@@ -52,6 +63,14 @@
     --grid: rgb(220 226 240 / 0.28);
     --label: rgb(220 226 240 / 0.45);
     --win: #60a5fa;
+    --paper-a: #262a34;
+    --paper-b: #21252e;
+    --paper-line: #414756;
+    --paper-label: #8f97a6;
+    --mark-x: #e6e9f0;
+    --mark-o: #fb923c;
+    --cell-last: #6b4a14;
+    --cell-won: #2a5638;
     --shadow: 0 24px 60px -24px rgb(0 0 0 / 0.8);
   }
 }
@@ -72,6 +91,14 @@
   --grid: rgb(220 226 240 / 0.28);
   --label: rgb(220 226 240 / 0.45);
   --win: #60a5fa;
+  --paper-a: #262a34;
+  --paper-b: #21252e;
+  --paper-line: #414756;
+  --paper-label: #8f97a6;
+  --mark-x: #e6e9f0;
+  --mark-o: #fb923c;
+  --cell-last: #6b4a14;
+  --cell-won: #2a5638;
   --shadow: 0 24px 60px -24px rgb(0 0 0 / 0.8);
 }
 

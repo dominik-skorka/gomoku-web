@@ -4,9 +4,10 @@ import { engineOf, levelText, useLevels } from "../game/levels";
 import { BLACK, type Player } from "../game/rules";
 import { clockMs, formatClock, type GameState, sideSettings, sideToMove, soleHuman, turnKind } from "../game/state";
 import type { EngineStatus } from "../game/useGame";
+import { useBoardLook } from "../lib/boardLook";
 import { t } from "../lib/i18n";
 import { errorText } from "../lib/status";
-import { Button } from "./ui";
+import { Button, StoneIcon } from "./ui";
 
 /** Current time, re-read every `ms` while `active`. */
 function useNow(active: boolean, ms = 250): number {
@@ -49,21 +50,32 @@ function EngineIcon() {
 
 /**
  * Avatar frame.  A placeholder for now (a person or an engine on the
- * colour of the player's stones); an image can take its place later.
+ * colour of the player's stones or mark); an image can take its place later.
  */
 export function Avatar({ player, engine, large }: { player: Player; engine: boolean; large?: boolean }) {
+  const marks = useBoardLook() === "grid";
   return (
     <div
       data-avatar
       className={clsx(
-        "grid shrink-0 place-items-center overflow-hidden rounded-xl ring-1 ring-line",
+        "relative grid shrink-0 place-items-center rounded-xl ring-1 ring-line",
         large ? "size-16" : "size-11",
-        player === BLACK
-          ? "bg-[radial-gradient(circle_at_35%_30%,#4b5160,#1d2028_55%,#050608)] text-white/85"
-          : "bg-[radial-gradient(circle_at_35%_30%,#fff,#e9ebef_70%,#c3c8d0)] text-slate-700",
+        marks
+          ? player === BLACK
+            ? "bg-(--mark-x)/15 text-(--mark-x)"
+            : "bg-(--mark-o)/15 text-(--mark-o)"
+          : player === BLACK
+            ? "bg-[radial-gradient(circle_at_35%_30%,#4b5160,#1d2028_55%,#050608)] text-white/85"
+            : "bg-[radial-gradient(circle_at_35%_30%,#fff,#e9ebef_70%,#c3c8d0)] text-slate-700",
       )}
     >
       {engine ? <EngineIcon /> : <PersonIcon />}
+      {/* The large one has the mark next to the name. */}
+      {marks && !large && (
+        <span className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-md bg-surface-strong ring-1 ring-line">
+          <StoneIcon stone={player} className="size-3.5" />
+        </span>
+      )}
     </div>
   );
 }

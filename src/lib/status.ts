@@ -2,9 +2,14 @@ import type { LoadProblem } from "../game/recording";
 import { BLACK, type Player } from "../game/rules";
 import { type GameState, type SideSettings, sideSettings, sideToMove, soleHuman, turnKind } from "../game/state";
 import type { EngineStatus } from "../game/useGame";
+import { currentBoardLook } from "./boardLook";
 import { t } from "./i18n";
 
-export const colourName = (p: Player) => (p === BLACK ? t.black : t.white);
+/** The name of a side, as the board shows it: a colour of stones, or X and O. */
+export function colourName(p: Player): string {
+  if (currentBoardLook() === "grid") return p === BLACK ? t.crosses : t.noughts;
+  return p === BLACK ? t.black : t.white;
+}
 
 /** Why the engine that plays `side` gave no move. */
 export function errorText(engine: Extract<EngineStatus, { kind: "error" }>, side: SideSettings): string {
