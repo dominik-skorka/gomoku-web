@@ -662,11 +662,23 @@ async function stubBrains(page: Page) {
   });
 }
 
+/** Master plays with "threat", the engine whose settings have groups, whatever engine the shipped level has. */
+async function masterWithGroups(page: Page) {
+  await page.route("**/levels-v1.json", async (route) => {
+    const file = await (await route.fetch()).json();
+    const levels = file.levels.map((level: { id: string }) =>
+      level.id === "master" ? { ...level, brain: "threat", overrides: {} } : level,
+    );
+    await route.fulfill({ json: { ...file, levels } });
+  });
+}
+
 /** Unfold the engine's parameters in the level settings. */
 const openAdvanced = (dialog: Locator) => dialog.getByTestId("advanced").locator("> summary").click();
 
 test("level settings: the parameters are folded, with the number of changed ones", async ({ page }) => {
   await stubBrains(page);
+  await masterWithGroups(page);
   await page.goto("/");
   const open = page.getByRole("button", { name: "Difficulty levels" });
   await open.click();
@@ -808,6 +820,7 @@ test("level settings: a setting of a named string type is a text field", async (
 
 test("level settings: nested groups send the whole group with the change", async ({ page }) => {
   await stubBrains(page);
+  await masterWithGroups(page);
   const requests = await stubEngine(page, [
     [0, 0],
     [0, 1],
@@ -891,6 +904,7 @@ test("level settings: a value typed as soon as the server answers is saved", asy
 
 test("level settings: without the server's values they can still be changed", async ({ page }) => {
   await stubBrains(page);
+  await masterWithGroups(page);
   await page.route("/v1/brains/*/settings", (route) => route.fulfill({ status: 502, body: "{}" }));
   await page.clock.install();
   await page.goto("/");
@@ -932,6 +946,7 @@ test("level settings: without a connection they can still be changed", async ({ 
 
 test("level settings: the window keeps its size between levels, no tab focused on open", async ({ page }) => {
   await stubBrains(page);
+  await masterWithGroups(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Difficulty levels" }).click();
   const dialog = page.getByRole("dialog", { name: "Difficulty levels" });
@@ -953,6 +968,7 @@ test("level settings: the window keeps its size between levels, no tab focused o
 
 test("level settings: the scrollbar stays inside the rounded window, between title and footer", async ({ page }) => {
   await stubBrains(page);
+  await masterWithGroups(page);
   // A short window, so the settings overflow and scroll.
   await page.setViewportSize({ width: page.viewportSize()?.width ?? 400, height: 360 });
   await page.goto("/");

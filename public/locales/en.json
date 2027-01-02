@@ -195,7 +195,7 @@
     },
     "master": {
       "label": "Master",
-      "description": "Threat-space search + proof-number search"
+      "description": "Deeper alpha-beta with forced-win search"
     }
   }
 }
