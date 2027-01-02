@@ -4,9 +4,9 @@ import { useLevels } from "../game/levels";
 import { BLACK, type Player, WHITE } from "../game/rules";
 import type { GameState } from "../game/state";
 import { t } from "../lib/i18n";
-import { colourName, resultText } from "../lib/status";
+import { resultText } from "../lib/status";
 import { Avatar, playerOf } from "./PlayerBar";
-import { Button, StoneIcon } from "./ui";
+import { Button, SideMark } from "./ui";
 
 /** One of the two players: avatar (framed for the winner), name and colour. */
 function Side({ state, player }: { state: GameState; player: Player }) {
@@ -20,8 +20,7 @@ function Side({ state, player }: { state: GameState; player: Player }) {
       </div>
       <p className="mt-2 text-sm font-semibold wrap-anywhere">{isEngine ? `${t.engineKind} · ${name}` : name}</p>
       <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
-        <StoneIcon stone={player} className="size-3" />
-        {colourName(player)}
+        <SideMark player={player} className="size-3" />
       </p>
     </div>
   );
@@ -87,7 +86,7 @@ export function ResultDialog({
         <div className="flex flex-col gap-6 p-5 text-center sm:p-6">
           <div id="result-text">
             <h2 className="text-3xl font-extrabold tracking-tight">{result.title}</h2>
-            <p className="mt-1 text-sm font-semibold text-muted">{result.reason}</p>
+            {result.reason && <p className="mt-1 text-sm font-semibold text-muted">{result.reason}</p>}
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2">
             <Side state={state} player={BLACK} />

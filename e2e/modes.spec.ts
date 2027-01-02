@@ -62,7 +62,10 @@ test("modes: two people play tic-tac-toe to a win and to a draw", async ({ page 
   await playAll(page, WIN);
   await expect(page.getByTestId("winning-stone")).toHaveCount(3);
   await expect(status(page)).toHaveText("X wins");
-  await expect(gameOver(page)).toContainText("Three in a row");
+  // The sides have their mark alone; the line needs no words.
+  await expect(gameOver(page)).not.toContainText("in a row");
+  await expect(page.locator("header")).toHaveText(/^Gomoku(?!.*in a row)/);
+  await expect(gameOver(page).getByTestId("result-black").getByText("X", { exact: true })).toHaveClass("sr-only");
   await gameOver(page).getByRole("button", { name: "Rematch" }).click();
   await expect(stones(page)).toHaveCount(0);
   // Past the second click of a double click, which must not play.

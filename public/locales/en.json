@@ -1,6 +1,5 @@
 {
   "tagline": "Five in a row",
-  "taglineThree": "Three in a row",
   "game": "Game",
   "modeGomoku": "Gomoku",
   "modeTicTacToe": "Tic Tac Toe",
@@ -17,7 +16,6 @@
   "draw": "Draw — the board is full",
   "gameOver": "Game over",
   "endLine": "Five in a row",
-  "endThree": "Three in a row",
   "endResigned": "By resignation",
   "endFull": "The board is full",
   "versus": "vs",

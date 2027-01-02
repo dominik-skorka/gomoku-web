@@ -13,10 +13,10 @@ import {
 import { type GameMode, gameModeOf } from "../game/modes";
 import { BLACK, type Player, WHITE } from "../game/rules";
 import type { GameSettings, PlayerKind, RecordedPlayer, SideSettings } from "../game/state";
+import { useBoardLook } from "../lib/boardLook";
 import { apiServers } from "../lib/config";
 import { t } from "../lib/i18n";
-import { colourName } from "../lib/status";
-import { Button, DOUBLE_CLICK_MS, StoneIcon } from "./ui";
+import { Button, DOUBLE_CLICK_MS, SideMark } from "./ui";
 
 const SIZES = [13, 15, 19] as const;
 
@@ -133,6 +133,7 @@ function SidePicker({
   onChange: (v: SideSettings) => void;
 }) {
   const name = player === BLACK ? "black" : "white";
+  const look = useBoardLook();
   const ofGomoku = useLevels();
   const levels = mode === "tictactoe" ? TIC_TAC_TOE_LEVELS : ofGomoku;
   const list = useRef<HTMLSelectElement>(null);
@@ -144,9 +145,13 @@ function SidePicker({
   return (
     <fieldset className="flex min-w-0 flex-col gap-2 rounded-2xl border border-line p-3">
       <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
-        <StoneIcon stone={player} />
-        {colourName(player)}
-        {player === BLACK && <span className="font-normal text-muted">· {t.blackFirst}</span>}
+        <SideMark player={player} />
+        {player === BLACK && (
+          <span className="font-normal text-muted">
+            {look === "wood" && "· "}
+            {t.blackFirst}
+          </span>
+        )}
       </legend>
       <div className="grid grid-cols-2 gap-2">
         {(["human", "engine"] as PlayerKind[]).map((kind) => (
