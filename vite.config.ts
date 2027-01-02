@@ -59,6 +59,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
+    // Else a test gets an empty file: the contrast of the colours is tested.
+    css: { include: /index\.css/ },
     // In CI the result of every test is also saved, for the release.
     ...(process.env.CI && {
       reporters: ["default", "github-actions", "junit"],

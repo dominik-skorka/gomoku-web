@@ -1,6 +1,8 @@
 import { clsx } from "clsx";
 import type { ComponentProps, ReactNode } from "react";
+import { useBoardLook } from "../lib/boardLook";
 import { t } from "../lib/i18n";
+import { Mark } from "./Mark";
 
 /** How long after a click opened or closed a dialog the next one can still be the second of a double click. */
 export const DOUBLE_CLICK_MS = 500;
@@ -62,7 +64,14 @@ export function Card({ children, className }: { children: ReactNode; className?:
   );
 }
 
+/** The mark of a side, as on the board. */
 export function StoneIcon({ stone, className }: { stone: 1 | 2; className?: string }) {
+  if (useBoardLook() === "grid")
+    return (
+      <svg viewBox="0 0 1 1" aria-hidden="true" className={clsx("size-4 shrink-0", className)}>
+        <Mark player={stone} cx={0.5} cy={0.5} r={0.38} width={0.19} />
+      </svg>
+    );
   return (
     <span
       aria-hidden="true"

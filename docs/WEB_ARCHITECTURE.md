@@ -196,6 +196,20 @@ background included, goes on, and ⏭ catches up with it.  Playing from an
 earlier position is what Undo is for; it is offered only on the latest
 position (⏭ first), so it is always clear which moves it takes back.
 
+**Two looks of the board** ([#100](https://github.com/dominik-skorka/gomoku-web/issues/100)):
+wood with stones on the intersections (the default), and a grid with X and O
+in its cells.  The choice (`src/lib/boardLook.ts`) is kept in the browser, and
+changes only the drawing and the names of the sides: in the grid X is Black,
+who moves first, and O is White.  The rules, the requests to the server and
+the saved games know nothing of it.  `src/lib/boardGeometry.ts` says where the
+lines and cells are; a press counts anywhere in a cell of the grid, but only
+near an intersection on wood.  The colours are tokens in `src/index.css`;
+X and O keep a contrast of at least 3:1 to every cell they can stand on
+(`boardLook.test.ts`).
+
+**The menu with the sun, moon or screen** chooses the theme and the look of the
+board.  It and the language menu share `src/components/Menu.tsx`.
+
 **Player bars** frame the board chess-style: White above, Black below,
 each with an avatar frame (a placeholder until avatars exist), the
 player's name, what they are doing (thinking, paused, an API error with

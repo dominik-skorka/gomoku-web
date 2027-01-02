@@ -2,6 +2,7 @@ import { clsx } from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { requestMove } from "./api/client";
 import { AboutDialog } from "./components/AboutDialog";
+import { AppearanceMenu } from "./components/AppearanceMenu";
 import { Board, type PaintedStone } from "./components/Board";
 import { Controls } from "./components/Controls";
 import { DefragPanel } from "./components/DefragPanel";
@@ -34,6 +35,7 @@ import {
 } from "./game/state";
 import { useGame } from "./game/useGame";
 import { AUTHOR } from "./lib/about";
+import { useBoardLook } from "./lib/boardLook";
 import { config } from "./lib/config";
 import { openGameFile, saveGameFile } from "./lib/gameFile";
 import { t, useLanguage } from "./lib/i18n";
@@ -56,36 +58,6 @@ function loadSettings(): GameSettings {
     // storage blocked or unreadable: fall back to defaults
     return migrateSettings(null);
   }
-}
-
-function ThemeIcon({ choice }: { choice: "system" | "light" | "dark" }) {
-  const common = {
-    className: "size-5",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 2,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-  if (choice === "light")
-    return (
-      <svg viewBox="0 0 24 24" {...common} aria-hidden="true">
-        <circle cx="12" cy="12" r="4" />
-        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-      </svg>
-    );
-  if (choice === "dark")
-    return (
-      <svg viewBox="0 0 24 24" {...common} aria-hidden="true">
-        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-      </svg>
-    );
-  return (
-    <svg viewBox="0 0 24 24" {...common} aria-hidden="true">
-      <rect x="3" y="4" width="18" height="12" rx="2" />
-      <path d="M8 20h8M12 16v4" />
-    </svg>
-  );
 }
 
 function GearIcon() {
@@ -143,7 +115,8 @@ export function App({ script }: { script: string }) {
   const shownPly = viewPly === null ? total : Math.min(viewPly, total);
   const viewing = shownPly < total;
   const goTo = useCallback((ply: number) => setViewPly(ply >= total ? null : Math.max(0, ply)), [total]);
-  const { choice, cycle } = useTheme();
+  const { choice, choose } = useTheme();
+  useBoardLook();
   const [dialog, setDialog] = useState<"new" | "playOn" | null>(null);
   const dialogOpen = dialog !== null;
   // What New game offers: the last game started there, not one loaded since.
@@ -348,7 +321,6 @@ export function App({ script }: { script: string }) {
     onPlayOn: () => setDialog("playOn"),
     loadNote: loadNote === "busy" ? t.loadBusy : loadNote && loadProblemText(loadNote),
   };
-  const themeLabel = { system: t.themeSystem, light: t.themeLight, dark: t.themeDark }[choice];
 
   return (
     <div className="flex min-h-dvh flex-col pb-[env(safe-area-inset-bottom)]">
@@ -368,15 +340,7 @@ export function App({ script }: { script: string }) {
           >
             <GearIcon />
           </Button>
-          <Button
-            variant="ghost"
-            icon
-            onClick={cycle}
-            title={`${t.theme}: ${themeLabel}`}
-            aria-label={`${t.theme}: ${themeLabel}`}
-          >
-            <ThemeIcon choice={choice} />
-          </Button>
+          <AppearanceMenu theme={choice} onTheme={choose} />
         </div>
       </header>
 
