@@ -11,7 +11,7 @@ const status = (page: Page) => page.getByTestId("game-status");
 const gameOver = (page: Page) => page.getByRole("dialog", { name: "Game over" });
 const isTouch = (page: Page) => page.evaluate(() => matchMedia("(pointer: coarse)").matches);
 
-async function switchTo(page: Page, name: "Gomoku" | "Tic-tac-toe") {
+async function switchTo(page: Page, name: "Gomoku" | "Tic Tac Toe") {
   const label = page.getByRole("group", { name: "Game", exact: true }).getByText(name, { exact: true });
   await ((await isTouch(page)) ? label.tap() : label.click());
   await expect(mode(page, name)).toBeChecked();
@@ -48,8 +48,8 @@ const DRAW = [[0, 0], [0, 1], [0, 2], [1, 1], [1, 0], [1, 2], [2, 1], [2, 0], [2
 test("modes: two people play tic-tac-toe to a win and to a draw", async ({ page }) => {
   await page.goto("/");
   await expect(mode(page, "Gomoku")).toBeChecked();
-  await switchTo(page, "Tic-tac-toe");
-  await expect(board(page)).toHaveAccessibleName("Tic-tac-toe board 3×3");
+  await switchTo(page, "Tic Tac Toe");
+  await expect(board(page)).toHaveAccessibleName("Tic Tac Toe board 3×3");
   await button(page, "New game").click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("group", { name: "Board" })).toHaveCount(0);
@@ -69,7 +69,7 @@ test("modes: two people play tic-tac-toe to a win and to a draw", async ({ page 
   // Its result was shown: it does not come again on return.
   await gameOver(page).getByRole("button", { name: "Show board" }).click();
   await switchTo(page, "Gomoku");
-  await switchTo(page, "Tic-tac-toe");
+  await switchTo(page, "Tic Tac Toe");
   await expect(stones(page)).toHaveCount(9);
   await page.waitForTimeout(1000);
   await expect(gameOver(page)).toBeHidden();
@@ -79,11 +79,11 @@ test("modes: switched by keyboard, and kept after a reload", async ({ page }) =>
   await page.goto("/");
   await mode(page, "Gomoku").focus();
   await page.keyboard.press("ArrowRight");
-  await expect(mode(page, "Tic-tac-toe")).toBeChecked();
+  await expect(mode(page, "Tic Tac Toe")).toBeChecked();
   await page.reload();
-  await expect(mode(page, "Tic-tac-toe")).toBeChecked();
-  await expect(board(page)).toHaveAccessibleName("Tic-tac-toe board 3×3");
-  await mode(page, "Tic-tac-toe").focus();
+  await expect(mode(page, "Tic Tac Toe")).toBeChecked();
+  await expect(board(page)).toHaveAccessibleName("Tic Tac Toe board 3×3");
+  await mode(page, "Tic Tac Toe").focus();
   await page.keyboard.press("ArrowLeft");
   await expect(board(page)).toHaveAccessibleName("Gomoku board 15×15");
 });
@@ -95,7 +95,7 @@ test("modes: the gomoku game waits, and its clock stands", async ({ page }) => {
   await play(page, 7, 7, 15);
   await expect(stones(page)).toHaveCount(1);
   await page.clock.runFor(5000);
-  await switchTo(page, "Tic-tac-toe");
+  await switchTo(page, "Tic Tac Toe");
   await start(page);
   await playAll(page, [[1, 1]]);
   await page.clock.runFor(120_000);
@@ -105,7 +105,7 @@ test("modes: the gomoku game waits, and its clock stands", async ({ page }) => {
   await expect(page.getByTestId("player-white")).toContainText(/0:0[5-9]/);
   await play(page, 7, 8, 15);
   await expect(stones(page)).toHaveCount(2);
-  await switchTo(page, "Tic-tac-toe");
+  await switchTo(page, "Tic Tac Toe");
   await expect(stones(page)).toHaveCount(1);
 });
 
@@ -123,7 +123,7 @@ test("modes: an engine that thinks while its game is hidden is asked again on re
   await start(page);
   await play(page, 7, 7, 15);
   await expect.poll(() => asked).toBe(1);
-  await switchTo(page, "Tic-tac-toe");
+  await switchTo(page, "Tic Tac Toe");
   await start(page);
   waiting[0]?.();
   await playAll(page, [[1, 1]]);
@@ -133,7 +133,7 @@ test("modes: an engine that thinks while its game is hidden is asked again on re
   waiting[1]?.();
   await expect(stones(page)).toHaveCount(2);
   await expect(status(page)).toHaveText("Your move");
-  await switchTo(page, "Tic-tac-toe");
+  await switchTo(page, "Tic Tac Toe");
   await expect(stones(page)).toHaveCount(1);
 });
 
@@ -148,7 +148,7 @@ test("modes: a change there and back does not ask a server sooner than it allows
   await play(page, 7, 7, 15);
   const retry = page.getByTestId("player-white").getByRole("button", { name: "Retry" });
   await expect(retry).toBeVisible();
-  await switchTo(page, "Tic-tac-toe");
+  await switchTo(page, "Tic Tac Toe");
   await switchTo(page, "Gomoku");
   await expect(retry).toBeVisible();
   expect(asked).toBe(1);
@@ -184,7 +184,7 @@ test("modes: a hint that comes after Undo and another move is not shown", async 
 test("modes: both can be chosen in a low window", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("/");
-  await switchTo(page, "Tic-tac-toe");
+  await switchTo(page, "Tic Tac Toe");
   const box = await page.getByRole("group", { name: "Game", exact: true }).boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(256);
 });
@@ -193,11 +193,11 @@ test("modes: tic-tac-toe has X and O also with wood, which gomoku keeps", async 
   await page.goto("/");
   const lines = board(page).locator("line");
   await expect(lines).toHaveCount(30);
-  await switchTo(page, "Tic-tac-toe");
+  await switchTo(page, "Tic Tac Toe");
   await expect(lines).toHaveCount(8);
   const menu = page.getByRole("button", { name: "Appearance: System, Wood and stones" });
   await menu.click();
-  await expect(page.getByText("Tic-tac-toe always has the grid.")).toBeVisible();
+  await expect(page.getByText("Tic Tac Toe always has the grid.")).toBeVisible();
   await page.keyboard.press("Escape");
   await start(page);
   await playAll(page, [[0, 0], [2, 2]]); // biome-ignore format: one line
@@ -211,7 +211,7 @@ test("modes: tic-tac-toe has X and O also with wood, which gomoku keeps", async 
 
 test("modes: a file of the other game changes the mode, unless a game is played there", async ({ page }) => {
   await page.goto("/");
-  await switchTo(page, "Tic-tac-toe");
+  await switchTo(page, "Tic Tac Toe");
   await start(page);
   await playAll(page, WIN.slice(0, 3));
   const download = page.waitForEvent("download");
@@ -229,7 +229,7 @@ test("modes: a file of the other game changes the mode, unless a game is played 
 
   await page.reload();
   await load();
-  await expect(mode(page, "Tic-tac-toe")).toBeChecked();
+  await expect(mode(page, "Tic Tac Toe")).toBeChecked();
   await expect(status(page)).toHaveText("Loaded game");
   await expect(page.getByRole("listitem").getByText(/^[A-C]\d$/)).toHaveCount(3);
   await button(page, "Play on").click();
