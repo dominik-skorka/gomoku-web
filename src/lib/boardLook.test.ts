@@ -33,6 +33,17 @@ describe("the look of the board", () => {
     expect(currentBoardLook()).toBe("grid");
   });
 
+  it("is the grid while a game needs it, and then the chosen one again", async () => {
+    const { chooseBoardLook, currentBoardLook, fixBoardLook } = await import("./boardLook");
+    fixBoardLook("grid");
+    expect(currentBoardLook()).toBe("grid");
+    chooseBoardLook("wood");
+    expect(currentBoardLook()).toBe("grid");
+    expect(localStorage.getItem(KEY)).toBe("wood");
+    fixBoardLook(null);
+    expect(currentBoardLook()).toBe("wood");
+  });
+
   it("names the sides", async () => {
     const { chooseBoardLook } = await import("./boardLook");
     const { colourName } = await import("./status");

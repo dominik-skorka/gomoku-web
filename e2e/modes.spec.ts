@@ -1,0 +1,187 @@
+import { readFile } from "node:fs/promises";
+import { expect, type Page, test } from "@playwright/test";
+
+test.beforeEach(({ page }) => page.route("/v1/**", (route) => route.fulfill({ status: 502, body: "{}" })));
+
+const mode = (page: Page, name: string) => page.getByRole("radio", { name, exact: true });
+const button = (page: Page, name: string) => page.getByRole("button", { name }).filter({ visible: true }).first();
+const board = (page: Page) => page.getByRole("application");
+const stones = (page: Page) => page.getByTestId("stone");
+const status = (page: Page) => page.getByTestId("game-status");
+const gameOver = (page: Page) => page.getByRole("dialog", { name: "Game over" });
+const isTouch = (page: Page) => page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+
+async function switchTo(page: Page, name: "Gomoku" | "Tic-tac-toe") {
+  const label = page.getByRole("group", { name: "Game", exact: true }).getByText(name, { exact: true });
+  await ((await isTouch(page)) ? label.tap() : label.click());
+  await expect(mode(page, name)).toBeChecked();
+}
+
+async function start(page: Page, white?: "Human" | "Computer") {
+  await button(page, "New game").click();
+  const dialog = page.getByRole("dialog");
+  if (white) await dialog.getByRole("group", { name: "White" }).getByText(white, { exact: true }).click();
+  await dialog.getByRole("button", { name: "Start" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+/** Plays at (row, col); `margin` and the offset are those of the grid or of wood (`boardGeometry.ts`). */
+async function play(page: Page, row: number, col: number, size = 3) {
+  const box = await board(page).boundingBox();
+  if (!box) throw new Error("board not visible");
+  const at = (i: number) => (size === 3 ? (0.62 + 0.5 + i) / (3 + 1.24) : (1 + i) / (size + 1));
+  const [x, y] = [box.x + at(col) * box.width, box.y + at(row) * box.height];
+  if (await isTouch(page)) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
+
+async function playAll(page: Page, cells: readonly (readonly [number, number])[]) {
+  for (const [i, [row, col]] of cells.entries()) {
+    await play(page, row, col);
+    await expect(stones(page)).toHaveCount(i + 1);
+  }
+}
+
+const WIN = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]] as const; // biome-ignore format: one line
+const DRAW = [[0, 0], [0, 1], [0, 2], [1, 1], [1, 0], [1, 2], [2, 1], [2, 0], [2, 2]] as const; // biome-ignore format: one line
+
+test("modes: two people play tic-tac-toe to a win and to a draw", async ({ page }) => {
+  await page.goto("/");
+  await expect(mode(page, "Gomoku")).toBeChecked();
+  await switchTo(page, "Tic-tac-toe");
+  await expect(board(page)).toHaveAccessibleName("Tic-tac-toe board 3×3");
+  await button(page, "New game").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("group", { name: "Board" })).toHaveCount(0);
+  await expect(dialog.getByRole("radio", { name: "Computer" }).first()).toBeDisabled();
+  await dialog.getByRole("button", { name: "Start" }).click();
+
+  await playAll(page, WIN);
+  await expect(page.getByTestId("winning-stone")).toHaveCount(3);
+  await expect(status(page)).toHaveText("X wins");
+  await expect(gameOver(page)).toContainText("Three in a row");
+  await gameOver(page).getByRole("button", { name: "Rematch" }).click();
+  await expect(stones(page)).toHaveCount(0);
+  // Past the second click of a double click, which must not play.
+  await page.waitForTimeout(600);
+  await playAll(page, DRAW);
+  await expect(gameOver(page)).toContainText("Draw");
+  // Its result was shown: it does not come again on return.
+  await gameOver(page).getByRole("button", { name: "Show board" }).click();
+  await switchTo(page, "Gomoku");
+  await switchTo(page, "Tic-tac-toe");
+  await expect(stones(page)).toHaveCount(9);
+  await page.waitForTimeout(1000);
+  await expect(gameOver(page)).toBeHidden();
+});
+
+test("modes: switched by keyboard, and kept after a reload", async ({ page }) => {
+  await page.goto("/");
+  await mode(page, "Gomoku").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(mode(page, "Tic-tac-toe")).toBeChecked();
+  await page.reload();
+  await expect(mode(page, "Tic-tac-toe")).toBeChecked();
+  await expect(board(page)).toHaveAccessibleName("Tic-tac-toe board 3×3");
+  await mode(page, "Tic-tac-toe").focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(board(page)).toHaveAccessibleName("Gomoku board 15×15");
+});
+
+test("modes: the gomoku game waits, and its clock stands", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/");
+  await start(page, "Human");
+  await play(page, 7, 7, 15);
+  await expect(stones(page)).toHaveCount(1);
+  await page.clock.runFor(5000);
+  await switchTo(page, "Tic-tac-toe");
+  await start(page);
+  await playAll(page, [[1, 1]]);
+  await page.clock.runFor(120_000);
+  await switchTo(page, "Gomoku");
+  await expect(stones(page)).toHaveCount(1);
+  await expect(status(page)).toHaveText("White to move");
+  await expect(page.getByTestId("player-white")).toContainText(/0:0[5-9]/);
+  await play(page, 7, 8, 15);
+  await expect(stones(page)).toHaveCount(2);
+  await switchTo(page, "Tic-tac-toe");
+  await expect(stones(page)).toHaveCount(1);
+});
+
+test("modes: an engine that thinks while its game is hidden is asked again on return", async ({ page }) => {
+  let asked = 0;
+  const waiting: (() => void)[] = [];
+  await page.route("/v1/move", async (route) => {
+    asked++;
+    await new Promise<void>((done) => waiting.push(done));
+    const json = { move: { row: 0, col: 0, position: "" }, brain: "stub", settings: {}, engine: null };
+    // The first request was given up by the page.
+    await route.fulfill({ json }).catch(() => {});
+  });
+  await page.goto("/");
+  await start(page);
+  await play(page, 7, 7, 15);
+  await expect.poll(() => asked).toBe(1);
+  await switchTo(page, "Tic-tac-toe");
+  await start(page);
+  waiting[0]?.();
+  await playAll(page, [[1, 1]]);
+  await switchTo(page, "Gomoku");
+  await expect.poll(() => asked).toBe(2);
+  await expect(stones(page)).toHaveCount(1);
+  waiting[1]?.();
+  await expect(stones(page)).toHaveCount(2);
+  await expect(status(page)).toHaveText("Your move");
+  await switchTo(page, "Tic-tac-toe");
+  await expect(stones(page)).toHaveCount(1);
+});
+
+test("modes: tic-tac-toe has X and O also with wood, which gomoku keeps", async ({ page }) => {
+  await page.goto("/");
+  const lines = board(page).locator("line");
+  await expect(lines).toHaveCount(30);
+  await switchTo(page, "Tic-tac-toe");
+  await expect(lines).toHaveCount(8);
+  const menu = page.getByRole("button", { name: "Appearance: System, Wood and stones" });
+  await menu.click();
+  await expect(page.getByText("Tic-tac-toe always has the grid.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await start(page);
+  await playAll(page, [[0, 0], [2, 2]]); // biome-ignore format: one line
+  await expect(board(page).locator("[data-mark=x]")).toHaveCount(1);
+  await expect(board(page).locator("[data-mark=o]")).toHaveCount(1);
+  await switchTo(page, "Gomoku");
+  await expect(lines).toHaveCount(30);
+  await start(page, "Human");
+  await expect(status(page)).toHaveText("Black to move");
+});
+
+test("modes: a file of the other game changes the mode, unless a game is played there", async ({ page }) => {
+  await page.goto("/");
+  await switchTo(page, "Tic-tac-toe");
+  await start(page);
+  await playAll(page, WIN.slice(0, 3));
+  const download = page.waitForEvent("download");
+  await page.evaluate(() => Object.assign(window, { showSaveFilePicker: undefined, showOpenFilePicker: undefined }));
+  await button(page, "Save game").click();
+  const buffer = await readFile(await (await download).path());
+  expect(JSON.parse(buffer.toString()).game_config).toEqual({ board_size: 3, win_length: 3 });
+  const load = () =>
+    page.getByTestId("game-file").setInputFiles({ name: "g.json", mimeType: "application/json", buffer });
+
+  await switchTo(page, "Gomoku");
+  await load();
+  await expect(page.getByText("This file belongs to the other game").filter({ visible: true })).toHaveCount(1);
+  await expect(mode(page, "Gomoku")).toBeChecked();
+
+  await page.reload();
+  await load();
+  await expect(mode(page, "Tic-tac-toe")).toBeChecked();
+  await expect(status(page)).toHaveText("Loaded game");
+  await expect(page.getByRole("listitem").getByText(/^[A-C]\d$/)).toHaveCount(3);
+  await button(page, "Play on").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start" }).click();
+  await expect(stones(page)).toHaveCount(3);
+  await expect(status(page)).toHaveText("O to move");
+});

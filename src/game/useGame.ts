@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useReducer, useState } from "react";
 import { ApiError, requestMove } from "../api/client";
+import { gamesReducer, initialGames } from "./games";
 import { engineOf, serverOf } from "./levels";
+import type { GameMode } from "./modes";
 import { enginePlayer } from "./recording";
 import type { Cell } from "./rules";
 import {
   type GameSettings,
-  gameReducer,
   HUMAN_PLAYER,
-  initialState,
   isEngineTurn,
   type LoadedGame,
   modeOf,
@@ -26,20 +26,34 @@ export type EngineStatus =
 export const SPEEDS = [0, 500, 1500] as const;
 export type Speed = (typeof SPEEDS)[number];
 
+/** How a game of two engines goes on: paused, and how many moves it may still make then. */
+interface Flow {
+  readonly paused: boolean;
+  readonly steps: number;
+}
+const FLOWING: Flow = { paused: false, steps: 0 };
+
 /**
- * Game state plus the engine loop: whenever an engine plays the side to
+ * The games (one per mode, `games.ts`) plus the engine loop of the one on view: whenever an engine plays the side to
  * move, ask its level's server (`POST /v1/move`) for its move.  A new game or an undo aborts the
  * request in flight (and the reducer drops any reply that still arrives).
+ * So does a change of the mode; back in the game, its engine is asked anew.
  *
  * Engine vs engine plays itself; it can be paused, advanced one move at a
  * time (`step`) and slowed down (`speed`).
  */
-export function useGame(initial: GameSettings) {
-  const [state, dispatch] = useReducer(gameReducer, initial, (s) => initialState(s, 1, Date.now(), false));
+export function useGame(initial: Readonly<Record<GameMode, GameSettings>>, initialMode: GameMode) {
+  const [all, dispatch] = useReducer(gamesReducer, null, () => initialGames(initial, initialMode, Date.now()));
+  const { mode, games } = all;
+  const state = games[mode];
   const [engine, setEngine] = useState<EngineStatus>({ kind: "idle" });
   const [attempt, setAttempt] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [steps, setSteps] = useState(0); // moves allowed while paused
+  const [flows, setFlows] = useState<Readonly<Record<GameMode, Flow>>>({ gomoku: FLOWING, tictactoe: FLOWING });
+  const { paused, steps } = flows[mode];
+  const setFlow = useCallback(
+    (change: (f: Flow) => Flow) => setFlows((all) => ({ ...all, [mode]: change(all[mode]) })),
+    [mode],
+  );
   const [speed, setSpeed] = useState<Speed>(500);
 
   const engineTurn = isEngineTurn(state);
@@ -72,7 +86,7 @@ export function useGame(initial: GameSettings) {
         controller.signal,
       )
         .then((move) => {
-          if (paused) setSteps((n) => Math.max(0, n - 1));
+          if (paused) setFlow((f) => ({ ...f, steps: Math.max(0, f.steps - 1) }));
           dispatch({
             type: "play",
             gameId,
@@ -103,34 +117,43 @@ export function useGame(initial: GameSettings) {
     (cell: Cell) => dispatch({ type: "play", gameId, ply, cell, player: HUMAN_PLAYER, at: Date.now() }),
     [gameId, ply],
   );
-  const newGame = useCallback((settings: GameSettings) => {
-    setPaused(false);
-    setSteps(0);
-    dispatch({ type: "new", settings, at: Date.now() });
-  }, []);
-  /** Show a game from a file; ignored while a game is being played. */
-  const load = useCallback((game: LoadedGame) => dispatch({ type: "load", game }), []);
+  const newGame = useCallback(
+    (settings: GameSettings) => {
+      setFlow(() => FLOWING);
+      dispatch({ type: "new", settings, at: Date.now() });
+    },
+    [setFlow],
+  );
+  const switchMode = useCallback((mode: GameMode) => dispatch({ type: "switch", mode, at: Date.now() }), []);
+  /** Show a game from a file, in its mode; ignored while a game is being played there. */
+  const load = useCallback((game: LoadedGame) => dispatch({ type: "load", game, at: Date.now() }), []);
   /** Go on with the loaded game on view. */
-  const playOn = useCallback((black: SideSettings, white: SideSettings) => {
-    setPaused(false);
-    setSteps(0);
-    dispatch({ type: "playOn", black, white, at: Date.now() });
-  }, []);
+  const playOn = useCallback(
+    (black: SideSettings, white: SideSettings) => {
+      setFlow(() => FLOWING);
+      dispatch({ type: "playOn", black, white, at: Date.now() });
+    },
+    [setFlow],
+  );
   /** Go on with the game being played, with other players. */
-  const changePlayers = useCallback((black: SideSettings, white: SideSettings) => {
-    setSteps(0);
-    dispatch({ type: "changePlayers", black, white, at: Date.now() });
-  }, []);
+  const changePlayers = useCallback(
+    (black: SideSettings, white: SideSettings) => {
+      setFlow((f) => ({ ...f, steps: 0 }));
+      dispatch({ type: "changePlayers", black, white, at: Date.now() });
+    },
+    [setFlow],
+  );
   const undo = useCallback(() => dispatch({ type: "undo", at: Date.now() }), []);
   const resign = useCallback(() => dispatch({ type: "resign", at: Date.now() }), []);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  const togglePause = useCallback(() => {
-    setSteps(0);
-    setPaused((p) => !p);
-  }, []);
-  const step = useCallback(() => setSteps((n) => (n === 0 ? 1 : n)), []);
+  const togglePause = useCallback(() => setFlow((f) => ({ paused: !f.paused, steps: 0 })), [setFlow]);
+  const step = useCallback(() => setFlow((f) => ({ ...f, steps: Math.max(1, f.steps) })), [setFlow]);
 
   return {
+    mode,
+    /** The game of every mode; `state` is the one on view. */
+    games,
+    switchMode,
     state,
     engine,
     play,

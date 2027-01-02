@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { requestMove } from "./api/client";
 import { AboutDialog } from "./components/AboutDialog";
 import { AppearanceMenu } from "./components/AppearanceMenu";
@@ -8,6 +8,7 @@ import { Controls } from "./components/Controls";
 import { DefragPanel } from "./components/DefragPanel";
 import { LanguageMenu } from "./components/LanguageMenu";
 import { LevelSettingsDialog } from "./components/LevelSettingsDialog";
+import { ModeSwitch } from "./components/ModeSwitch";
 import { MoveList } from "./components/MoveList";
 import { FIRST, MoveNav } from "./components/MoveNav";
 import { NewGameDialog } from "./components/NewGameDialog";
@@ -21,6 +22,7 @@ import { Button, Card, DOUBLE_CLICK_MS, linkClass, NewTabIcon } from "./componen
 import { COLORS, type DefragAction, kindAt } from "./defrag/defrag";
 import { useDefrag, useIdle } from "./defrag/useDefrag";
 import { levelById, serverOf } from "./game/levels";
+import { GAME_MODES, type GameMode, gameModeOf } from "./game/modes";
 import { type LoadProblem, readRecording, recordingName, toRecording } from "./game/recording";
 import { BLACK, type Cell, WHITE } from "./game/rules";
 import {
@@ -30,12 +32,14 @@ import {
   inProgress,
   isHumanTurn,
   migrateSettings,
+  type Outcome,
   replay,
   sideToMove,
+  TIC_TAC_TOE_SETTINGS,
 } from "./game/state";
 import { useGame } from "./game/useGame";
 import { AUTHOR } from "./lib/about";
-import { useBoardLook } from "./lib/boardLook";
+import { fixBoardLook, useBoardLook } from "./lib/boardLook";
 import { config } from "./lib/config";
 import { openGameFile, saveGameFile } from "./lib/gameFile";
 import { t, useLanguage } from "./lib/i18n";
@@ -49,6 +53,25 @@ const footerLink = `${linkClass} inline-flex min-h-6 items-center gap-1 hover:te
 const RESULT_DELAY_MS = 800;
 
 const SETTINGS_KEY = "gomoku.settings";
+const MODE_KEY = "gomoku.mode";
+
+function loadMode(): GameMode {
+  try {
+    const saved = localStorage.getItem(MODE_KEY);
+    return GAME_MODES.find((m) => m === saved) ?? "gomoku";
+  } catch {
+    // storage blocked
+    return "gomoku";
+  }
+}
+
+function save(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // storage blocked: the choice lasts for this page only
+  }
+}
 
 function loadSettings(): GameSettings {
   try {
@@ -89,8 +112,12 @@ function focusNewGame() {
 /** `script`: the path of the script that runs this page (see `NewVersion`). */
 export function App({ script }: { script: string }) {
   useLanguage();
-  const [initial] = useState(loadSettings);
+  const [initial] = useState(() => ({ gomoku: loadSettings(), tictactoe: TIC_TAC_TOE_SETTINGS }));
+  const [initialMode] = useState(loadMode);
   const {
+    mode,
+    games,
+    switchMode,
     state,
     engine,
     play,
@@ -106,26 +133,38 @@ export function App({ script }: { script: string }) {
     step,
     speed,
     setSpeed,
-  } = useGame(initial);
+  } = useGame(initial, initialMode);
+  useEffect(() => save(MODE_KEY, mode), [mode]);
+  // Before the browser paints: the board never shows in the look of the other mode.
+  useLayoutEffect(() => fixBoardLook(mode === "tictactoe" ? "grid" : null), [mode]);
   const [resignOpen, setResignOpen] = useState(false);
   // Position on view: null follows the game; a number shows the board after
-  // that many moves without changing the game (D6: view only).
-  const [viewPly, setViewPly] = useState<number | null>(null);
+  // that many moves without changing the game (D6: view only).  Each mode
+  // keeps its own while the other is on view.
+  const [views, setViews] = useState({
+    gomoku: { gameId: games.gomoku.gameId, ply: null as number | null },
+    tictactoe: { gameId: games.tictactoe.gameId, ply: null as number | null },
+  });
+  const viewPly = views[mode].ply;
+  const setViewPly = useCallback(
+    (ply: number | null) => setViews((all) => ({ ...all, [mode]: { ...all[mode], ply } })),
+    [mode],
+  );
   const total = state.moves.length;
   const shownPly = viewPly === null ? total : Math.min(viewPly, total);
   const viewing = shownPly < total;
-  const goTo = useCallback((ply: number) => setViewPly(ply >= total ? null : Math.max(0, ply)), [total]);
+  const goTo = useCallback((ply: number) => setViewPly(ply >= total ? null : Math.max(0, ply)), [total, setViewPly]);
   const { choice, choose } = useTheme();
   useBoardLook();
   const [dialog, setDialog] = useState<"new" | "playOn" | null>(null);
   const dialogOpen = dialog !== null;
   // What New game offers: the last game started there, not one loaded since.
-  const [chosen, setChosen] = useState(initial);
+  const [chosen, setChosen] = useState<Readonly<Record<GameMode, GameSettings>>>(initial);
   const fileInput = useRef<HTMLInputElement>(null);
-  const [loadNote, setLoadNote] = useState<LoadProblem | "busy" | null>(null);
+  const [loadNote, setLoadNote] = useState<LoadProblem | "busy" | "busyOther" | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [about, setAbout] = useState<"about" | "report" | null>(null);
-  const [hint, setHint] = useState<Cell | null>(null);
+  const [hint, setHint] = useState<{ gameId: number; ply: number; cell: Cell } | null>(null);
   const [hintLoading, setHintLoading] = useState(false);
 
   // The result of a game that ended here.  Not of a loaded one: its result
@@ -134,11 +173,16 @@ export function App({ script }: { script: string }) {
   // An open dialog hides the page, and so its status line, from screen readers.
   const [resultHeard, setResultHeard] = useState(true);
   const { outcome, replay: fromFile } = state;
+  // Back in a finished game: its result was already shown.
+  const announced = useRef(new WeakSet<Outcome>());
   useEffect(() => {
     setResultDue(false);
-    if (outcome === null || fromFile !== null) return;
+    if (outcome === null || fromFile !== null || announced.current.has(outcome)) return;
     setResultHeard(document.querySelector("dialog[open]") === null);
-    const timer = setTimeout(() => setResultDue(true), RESULT_DELAY_MS);
+    const timer = setTimeout(() => {
+      announced.current.add(outcome);
+      setResultDue(true);
+    }, RESULT_DELAY_MS);
     return () => clearTimeout(timer);
   }, [outcome, fromFile]);
   // It waits for a dialog that was open when the game ended.
@@ -150,7 +194,7 @@ export function App({ script }: { script: string }) {
   const [defrag, dispatchDefrag] = useDefrag();
   useIdle(
     config.idleDefragSeconds * 1000,
-    !state.started && defrag === null && !dialogOpen && !settingsOpen && about === null,
+    mode === "gomoku" && !state.started && defrag === null && !dialogOpen && !settingsOpen && about === null,
     () => dispatchDefrag({ type: "start", size: state.settings.size }),
   );
   // Exit and OK remove the window with the focused button: hand focus to the
@@ -187,10 +231,8 @@ export function App({ script }: { script: string }) {
   const loaded = state.replay !== null;
   // Set while rendering, not in an effect: that would first show (and read
   // out) the end of a loaded game.
-  const [viewedGame, setViewedGame] = useState(state.gameId);
-  if (viewedGame !== state.gameId) {
-    setViewedGame(state.gameId);
-    setViewPly(loaded ? FIRST : null);
+  if (views[mode].gameId !== state.gameId) {
+    setViews({ ...views, [mode]: { gameId: state.gameId, ply: loaded ? FIRST : null } });
   }
   // Playing on removes the button that opened its dialog, so the closed dialog
   // cannot give the focus back.
@@ -212,7 +254,12 @@ export function App({ script }: { script: string }) {
   const undoLive = useCallback(() => {
     setViewPly(null);
     undo();
-  }, [undo]);
+  }, [undo, setViewPly]);
+
+  const onMode = (next: GameMode) => {
+    dispatchDefrag({ type: "exit" });
+    switchMode(next);
+  };
 
   // Home / ← / → / End anywhere but on the board (whose arrows move its cursor)
   // or in a dialog.
@@ -238,17 +285,13 @@ export function App({ script }: { script: string }) {
 
   const startGame = useCallback(
     (settings: GameSettings) => {
-      try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-      } catch {
-        // storage blocked: settings last for this page only
-      }
+      if (mode === "gomoku") save(SETTINGS_KEY, JSON.stringify(settings));
       dispatchDefrag({ type: "exit" });
-      setChosen(settings);
+      setChosen((all) => ({ ...all, [mode]: settings }));
       newGame(settings);
       setDialog(null);
     },
-    [newGame, dispatchDefrag],
+    [mode, newGame, dispatchDefrag],
   );
 
   // The same players with the other colours.  "New game" keeps offering what was chosen there.
@@ -271,11 +314,16 @@ export function App({ script }: { script: string }) {
         setLoadNote(read.problem);
         return;
       }
+      const other = gameModeOf(read.game.settings);
+      if (other !== mode && inProgress(games[other])) {
+        setLoadNote("busyOther");
+        return;
+      }
       setLoadNote(null);
       dispatchDefrag({ type: "exit" });
       load(read.game);
     },
-    [load, dispatchDefrag],
+    [mode, games, load, dispatchDefrag],
   );
 
   const chooseFile = async () => {
@@ -283,7 +331,9 @@ export function App({ script }: { script: string }) {
     if (file) await loadFile(file);
   };
 
+  const { gameId } = state;
   const askHint = useCallback(async () => {
+    const ply = state.moves.length;
     setHintLoading(true);
     try {
       const preset = levelById(shipped.defaultLevel);
@@ -294,18 +344,21 @@ export function App({ script }: { script: string }) {
         brain: preset.brain,
         overrides: preset.overrides,
       });
-      setHint(move.cell);
+      setHint({ gameId, ply, cell: move.cell });
     } catch {
       // A failed hint is not worth an error banner.
     } finally {
       setHintLoading(false);
     }
-  }, [state.grid, side]);
+  }, [state.grid, state.moves.length, gameId, side]);
+  // One that comes late belongs to another position, perhaps of the other mode.
+  const hintCell = !viewing && hint?.gameId === gameId && hint.ply === total ? hint.cell : null;
 
   const controls = {
     state,
     canUndo: canUndo(state) && !viewing,
-    canHint: humanTurn && !hintLoading && !viewing,
+    // No engine plays tic-tac-toe yet.
+    canHint: mode === "gomoku" && humanTurn && !hintLoading && !viewing,
     canResign: canResign(state),
     paused,
     speed,
@@ -319,7 +372,12 @@ export function App({ script }: { script: string }) {
     onSave: () => void saveGameFile(recordingName(state.startedAt), toRecording(state)),
     onLoad: () => (playing ? setLoadNote("busy") : void chooseFile()),
     onPlayOn: () => setDialog("playOn"),
-    loadNote: loadNote === "busy" ? t.loadBusy : loadNote && loadProblemText(loadNote),
+    loadNote:
+      loadNote === "busy"
+        ? t.loadBusy
+        : loadNote === "busyOther"
+          ? t.loadBusyOther
+          : loadNote && loadProblemText(loadNote),
   };
 
   return (
@@ -327,7 +385,9 @@ export function App({ script }: { script: string }) {
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-4 sm:pt-6">
         <div className="flex items-baseline gap-3">
           <h1 className="text-2xl font-extrabold tracking-tight">Gomoku</h1>
-          <span className="hidden text-sm text-muted sm:inline">{t.tagline}</span>
+          <span className="hidden text-sm text-muted sm:inline">
+            {mode === "tictactoe" ? t.taglineThree : t.tagline}
+          </span>
         </div>
         <div className="relative flex items-center gap-1">
           <LanguageMenu />
@@ -340,7 +400,7 @@ export function App({ script }: { script: string }) {
           >
             <GearIcon />
           </Button>
-          <AppearanceMenu theme={choice} onTheme={choose} />
+          <AppearanceMenu theme={choice} onTheme={choose} lookNote={mode === "tictactoe" ? t.boardFixed : null} />
         </div>
       </header>
 
@@ -351,7 +411,8 @@ export function App({ script }: { script: string }) {
             {statusText(barState, engine)}
           </p>
           {/* Chess-style: White's bar above the board, Black's below, each with its clock. */}
-          <div className="flex w-full max-w-[min(100%,calc(100dvh-17rem))] flex-col gap-2 lg:max-w-[min(100%,calc(100dvh-19rem))]">
+          <div className="flex w-full max-w-[min(100%,calc(100dvh-20.5rem))] flex-col gap-2 lg:max-w-[min(100%,calc(100dvh-22.5rem))]">
+            <ModeSwitch mode={mode} onMode={onMode} />
             <PlayerBar {...bar} player={WHITE} />
             <div className="relative aspect-square w-full rounded-[1.25rem] shadow-[var(--shadow)]">
               <Board
@@ -361,7 +422,7 @@ export function App({ script }: { script: string }) {
                 turn={humanTurn && !viewing ? side : null}
                 last={last}
                 winLine={winLine}
-                hint={viewing ? null : hint}
+                hint={hintCell}
                 onPlay={playCell}
                 // Else the page seems to hang for who clicks the board first.
                 onStart={state.started ? null : controls.onNewGame}
@@ -413,7 +474,7 @@ export function App({ script }: { script: string }) {
         </span>
       </footer>
 
-      <NewVersion script={script} hasGame={state.moves.length > 0} onLater={focusNewGame} />
+      <NewVersion script={script} hasGame={GAME_MODES.some((m) => games[m].moves.length > 0)} onLater={focusNewGame} />
 
       <ResignDialog
         open={resignOpen}
@@ -453,7 +514,8 @@ export function App({ script }: { script: string }) {
           black: state.replay?.black ?? state.settings.black.file?.source,
           white: state.replay?.white ?? state.settings.white.file?.source,
         }}
-        initial={dialog === "playOn" ? state.settings : chosen}
+        initial={dialog === "playOn" ? state.settings : chosen[mode]}
+        engines={mode === "gomoku"}
         onStart={(settings) => {
           if (dialog !== "playOn") return startGame(settings);
           playedOn.current = true;

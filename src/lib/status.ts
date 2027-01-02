@@ -1,3 +1,4 @@
+import { gameModeOf } from "../game/modes";
 import type { LoadProblem } from "../game/recording";
 import { BLACK, type Player } from "../game/rules";
 import { type GameState, type SideSettings, sideSettings, sideToMove, soleHuman, turnKind } from "../game/state";
@@ -74,5 +75,6 @@ export function resultText(state: GameState): { title: string; reason: string } 
   if (outcome.kind === "draw") return { title: t.drawBadge, reason: t.endFull };
   const you = soleHuman(settings);
   const title = you === null ? t.wins(colourName(outcome.winner)) : outcome.winner === you ? t.youWon : t.youLost;
-  return { title, reason: outcome.kind === "resign" ? t.endResigned : t.endLine };
+  const line = gameModeOf(settings) === "tictactoe" ? t.endThree : t.endLine;
+  return { title, reason: outcome.kind === "resign" ? t.endResigned : line };
 }

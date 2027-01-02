@@ -354,6 +354,8 @@ test("move list follows the game and keeps the move on view visible", async ({ p
   await page.getByRole("button", { name: "First move" }).filter({ visible: true }).click();
   const first = page.getByRole("button", { name: /^1\.\s*A1/ });
   await expect(first).toHaveAttribute("aria-current", "step");
+  // On a phone the list begins below the fold.
+  await list.scrollIntoViewIfNeeded();
   await expect(first).toBeInViewport();
   const visibleInList = await first.evaluate((el) => {
     const box = el.closest("ol")?.getBoundingClientRect();

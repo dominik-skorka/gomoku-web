@@ -35,6 +35,7 @@ export function Menu({
   icon,
   className,
   groups,
+  note,
   status,
   onOpen,
   onDismiss,
@@ -47,6 +48,8 @@ export function Menu({
   icon?: boolean;
   className?: string;
   groups: readonly MenuGroup[];
+  /** About the entries, below them. */
+  note?: ReactNode;
   /** An error, below the entries. */
   status?: ReactNode;
   onOpen?: () => void;
@@ -193,6 +196,7 @@ export function Menu({
             )}
           </div>
           {/* As wide as the entries make the menu: a long message wraps. */}
+          {note && <p className="w-0 min-w-full px-3 py-2 text-xs text-muted">{note}</p>}
           <p role="status" className="w-0 min-w-full px-3 text-red-600 not-empty:py-2 dark:text-red-400">
             {status}
           </p>

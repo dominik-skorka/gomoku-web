@@ -1,5 +1,6 @@
 import type { EngineBuild, EngineMove } from "../api/client";
 import { engineOf, type Level, levelById, levelText, serverOf } from "./levels";
+import { TIC_TAC_TOE } from "./modes";
 import {
   BLACK,
   type Cell,
@@ -245,7 +246,7 @@ function parse(text: string): LoadedGame {
   check(isObject(raw) && isObject(raw.game_config) && Array.isArray(raw.players));
   check((raw.format_version ?? FORMAT_VERSION) === FORMAT_VERSION, { kind: "version" });
   const size = raw.game_config.board_size ?? 15;
-  check(isInt(size, 5, 25));
+  check(size === TIC_TAC_TOE.size || isInt(size, 5, 25));
   const winLength = raw.game_config.win_length ?? 5;
   check(isInt(winLength, 3, size));
   const black = playersOf(raw.players, BLACK);
