@@ -6,6 +6,7 @@ import { BLACK, type Player, WHITE } from "../game/rules";
 import type { GameSettings, PlayerKind, RecordedPlayer, SideSettings } from "../game/state";
 import { apiServers } from "../lib/config";
 import { t } from "../lib/i18n";
+import { colourName } from "../lib/status";
 import { Button, DOUBLE_CLICK_MS, StoneIcon } from "./ui";
 
 const SIZES = [13, 15, 19] as const;
@@ -131,7 +132,7 @@ function SidePicker({
     <fieldset className="flex min-w-0 flex-col gap-2 rounded-2xl border border-line p-3">
       <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
         <StoneIcon stone={player} />
-        {player === BLACK ? t.black : t.white}
+        {colourName(player)}
         {player === BLACK && <span className="font-normal text-muted">· {t.blackFirst}</span>}
       </legend>
       <div className="grid grid-cols-2 gap-2">

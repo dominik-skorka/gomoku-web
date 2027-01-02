@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-export type ThemeChoice = "system" | "light" | "dark";
+export const THEMES = ["system", "light", "dark"] as const;
+export type ThemeChoice = (typeof THEMES)[number];
 const KEY = "gomoku.theme";
 
 function read(): ThemeChoice {
@@ -26,6 +27,5 @@ export function useTheme() {
       // Storage blocked (private mode): the choice lasts for this page only.
     }
   }, [choice]);
-  const cycle = useCallback(() => setChoice((c) => (c === "system" ? "light" : c === "light" ? "dark" : "system")), []);
-  return { choice, cycle };
+  return { choice, choose: setChoice };
 }

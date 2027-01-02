@@ -1,6 +1,9 @@
 import { type KeyboardEvent, type PointerEvent, useCallback, useId, useMemo, useRef, useState } from "react";
 import { BLACK, type Cell, EMPTY, type Grid, isLegal, type Player, positionLabel } from "../game/rules";
+import { boardGeometry, cellAtPoint } from "../lib/boardGeometry";
+import { useBoardLook } from "../lib/boardLook";
 import { t } from "../lib/i18n";
+import { Mark } from "./Mark";
 
 interface BoardProps {
   grid: Grid;
@@ -27,8 +30,6 @@ export interface PaintedStone {
   readonly mark?: boolean;
 }
 
-const PAD = 1; // board margin, in cell units (room for coordinates)
-
 const R = 0.45; // stone radius
 
 function starPoints(size: number): Cell[] {
@@ -43,7 +44,8 @@ function starPoints(size: number): Cell[] {
 
 /**
  * The board as one SVG: crisp at any size, one pointer handler instead of
- * hundreds of hit targets.  Mouse: hover shows a ghost stone, click places.
+ * hundreds of hit targets.  It has two looks (`boardLook.ts`), the same in
+ * everything but the drawing.  Mouse: hover shows a ghost stone, click places.
  * Touch: one tap places (a two-tap confirmation was unreliable: iOS Safari
  * swallows a quick second tap as a double-tap gesture); Undo fixes a
  * mis-tap.  Keyboard: arrows + Enter.
@@ -52,8 +54,10 @@ function starPoints(size: number): Cell[] {
  * filtered group of stones as stones were added) and no transforms.
  */
 export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null, paint = null }: BoardProps) {
+  const look = useBoardLook();
+  const marks = look === "grid";
   const size = grid.length;
-  const span = size - 1 + PAD * 2;
+  const { pad, span, lines, label, fontSize, corner } = useMemo(() => boardGeometry(look, size), [look, size]);
   const svgRef = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<Cell | null>(null);
   const [cursor, setCursor] = useState<Cell>({ row: Math.floor(size / 2), col: Math.floor(size / 2) });
@@ -76,14 +80,9 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null,
       const ctm = svg?.getScreenCTM();
       if (!svg || !ctm) return null;
       const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-      const col = Math.round(p.x - PAD);
-      const row = Math.round(p.y - PAD);
-      if (row < 0 || col < 0 || row >= size || col >= size) return null;
-      // Only near an intersection, so the gaps between points stay "dead".
-      if (Math.hypot(p.x - PAD - col, p.y - PAD - row) > 0.5) return null;
-      return { row, col };
+      return cellAtPoint(look, size, p.x, p.y);
     },
-    [size],
+    [look, size],
   );
 
   const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
@@ -128,8 +127,8 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null,
   };
 
   const ghost = hover;
-  const x = (c: number) => PAD + c;
-  const fontSize = 0.34;
+  const x = (c: number) => pad + c;
+  const wholeCell = (c: Cell) => ({ x: x(c.col) - 0.5, y: x(c.row) - 0.5, width: 1, height: 1 });
 
   return (
     <svg
@@ -152,8 +151,8 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null,
     >
       <defs>
         <linearGradient id={`${uid}-wood`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="var(--board-a)" />
-          <stop offset="1" stopColor="var(--board-b)" />
+          <stop offset="0" stopColor={marks ? "var(--paper-a)" : "var(--board-a)"} />
+          <stop offset="1" stopColor={marks ? "var(--paper-b)" : "var(--board-b)"} />
         </linearGradient>
         <radialGradient id={`${uid}-black`} cx="35%" cy="30%" r="75%">
           <stop offset="0" stopColor="#6b7180" />
@@ -177,47 +176,77 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null,
         </radialGradient>
       </defs>
 
-      <rect x="0" y="0" width={span} height={span} rx="0.35" fill={`url(#${uid}-wood)`} />
+      <rect x="0" y="0" width={span} height={span} rx={corner} fill={`url(#${uid}-wood)`} />
 
-      <g stroke="var(--grid)" strokeWidth="0.035" strokeLinecap="square">
-        {Array.from({ length: size }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: static grid lines
-          <g key={i}>
-            <line x1={x(0)} y1={x(i)} x2={x(size - 1)} y2={x(i)} />
-            <line x1={x(i)} y1={x(0)} x2={x(i)} y2={x(size - 1)} />
+      {/* Below the lines, so that these stay whole. */}
+      {marks && last && !winLine && <rect {...wholeCell(last)} fill="var(--cell-last)" data-testid="last-cell" />}
+      {marks &&
+        winLine?.map((c, i) => (
+          <rect
+            key={`win-${c.row}-${c.col}`}
+            {...wholeCell(c)}
+            className="fade-in"
+            style={{ animationDelay: `${i * 80}ms` }}
+            fill="var(--cell-won)"
+            data-testid="winning-stone"
+          />
+        ))}
+
+      <g stroke={marks ? "var(--paper-line)" : "var(--grid)"} strokeWidth="0.035" strokeLinecap="square">
+        {lines.map((at) => (
+          <g key={at}>
+            <line x1={lines[0]} y1={at} x2={lines.at(-1)} y2={at} />
+            <line x1={at} y1={lines[0]} x2={at} y2={lines.at(-1)} />
           </g>
         ))}
       </g>
-      {starPoints(size).map((p) => (
-        <circle key={`${p.row}-${p.col}`} cx={x(p.col)} cy={x(p.row)} r="0.09" fill="var(--grid)" />
-      ))}
+      {!marks &&
+        starPoints(size).map((p) => (
+          <circle key={`${p.row}-${p.col}`} cx={x(p.col)} cy={x(p.row)} r="0.09" fill="var(--grid)" />
+        ))}
 
-      <g fill="var(--label)" fontSize={fontSize} fontWeight={500} textAnchor="middle">
+      <g fill={marks ? "var(--paper-label)" : "var(--label)"} fontSize={fontSize} fontWeight={500} textAnchor="middle">
         {Array.from({ length: size }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: static coordinates
           <g key={i}>
-            <text x={x(i)} y={PAD / 2 + fontSize / 3}>
+            <text x={x(i)} y={label + fontSize / 3}>
               {String.fromCharCode(65 + i)}
             </text>
-            <text x={PAD / 2} y={x(i) + fontSize / 3}>
+            <text x={label} y={x(i) + fontSize / 3}>
               {i + 1}
             </text>
           </g>
         ))}
       </g>
 
-      {hint && (
-        <circle
-          className="svg-pulse"
-          cx={x(hint.col)}
-          cy={x(hint.row)}
-          r={R * 0.8}
-          fill="none"
-          stroke="var(--accent)"
-          strokeWidth="0.07"
-          strokeDasharray="0.2 0.12"
-        />
-      )}
+      {hint &&
+        (marks ? (
+          // Not a circle: that would look like an O.
+          <rect
+            className="svg-pulse"
+            x={x(hint.col) - 0.36}
+            y={x(hint.row) - 0.36}
+            width="0.72"
+            height="0.72"
+            rx="0.12"
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="0.07"
+            strokeDasharray="0.2 0.12"
+            data-testid="hint"
+          />
+        ) : (
+          <circle
+            className="svg-pulse"
+            cx={x(hint.col)}
+            cy={x(hint.row)}
+            r={R * 0.8}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="0.07"
+            strokeDasharray="0.2 0.12"
+          />
+        ))}
 
       {/*
         Stones are fully visible by default; the fade-in is a CSS animation
@@ -255,20 +284,26 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null,
         {!paint &&
           stones.map((s) => (
             <g key={`${s.row}-${s.col}`} className="stone-in">
-              {/* Shadow: a plain offset circle, no filter. */}
-              <circle cx={x(s.col) + 0.05} cy={x(s.row) + 0.08} r={R} fill="#000" opacity={0.28} />
-              <circle
-                data-testid="stone"
-                cx={x(s.col)}
-                cy={x(s.row)}
-                r={R}
-                fill={`url(#${uid}-${s.stone === BLACK ? "black" : "white"})`}
-              />
+              {marks ? (
+                <Mark player={s.stone} cx={x(s.col)} cy={x(s.row)} testId="stone" />
+              ) : (
+                <>
+                  {/* Shadow: a plain offset circle, no filter. */}
+                  <circle cx={x(s.col) + 0.05} cy={x(s.row) + 0.08} r={R} fill="#000" opacity={0.28} />
+                  <circle
+                    data-testid="stone"
+                    cx={x(s.col)}
+                    cy={x(s.row)}
+                    r={R}
+                    fill={`url(#${uid}-${s.stone === BLACK ? "black" : "white"})`}
+                  />
+                </>
+              )}
             </g>
           ))}
       </g>
 
-      {last && !winLine && (
+      {!marks && last && !winLine && (
         <circle
           cx={x(last.col)}
           cy={x(last.row)}
@@ -278,7 +313,7 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null,
         />
       )}
 
-      {winLine && (
+      {!marks && winLine && (
         // The winning stones turn blue, one after another along the line,
         // and keep a soft glow; the stones' own colours fade out beneath.
         <g pointerEvents="none">
@@ -311,13 +346,17 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null,
 
       {ghost && turn && (
         <g pointerEvents="none">
-          <circle
-            cx={x(ghost.col)}
-            cy={x(ghost.row)}
-            r={R}
-            fill={`url(#${uid}-${turn === BLACK ? "black" : "white"})`}
-            opacity={0.45}
-          />
+          {marks ? (
+            <Mark player={turn} cx={x(ghost.col)} cy={x(ghost.row)} opacity={0.4} />
+          ) : (
+            <circle
+              cx={x(ghost.col)}
+              cy={x(ghost.row)}
+              r={R}
+              fill={`url(#${uid}-${turn === BLACK ? "black" : "white"})`}
+              opacity={0.45}
+            />
+          )}
         </g>
       )}
 
