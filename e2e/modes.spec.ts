@@ -157,28 +157,26 @@ test("modes: a change there and back does not ask a server sooner than it allows
 });
 
 test("modes: a hint that comes after Undo and another move is not shown", async ({ page }) => {
-  let answer = () => {};
-  const asked = new Promise<void>((isAsked) =>
-    page.route("/v1/move", async (route) => {
-      const wait = new Promise<void>((done) => {
-        answer = done;
-      });
-      isAsked();
-      await wait;
-      const json = { move: { row: 0, col: 0, position: "" }, brain: "stub", settings: {}, engine: null };
-      await route.fulfill({ json });
-    }),
-  );
+  const waiting: (() => void)[] = [];
+  await page.route("/v1/move", async (route) => {
+    await new Promise<void>((done) => waiting.push(done));
+    const json = { move: { row: 0, col: 0, position: "" }, brain: "stub", settings: {}, engine: null };
+    await route.fulfill({ json });
+  });
   await page.goto("/");
   await start(page, "Human");
   await play(page, 7, 7, 15);
   const hint = button(page, "Hint");
   await hint.click();
-  await asked;
+  await expect.poll(() => waiting.length).toBe(1);
+  waiting[0]?.();
+  await expect(page.getByTestId("hint")).toHaveCount(1);
+  await hint.click();
+  await expect.poll(() => waiting.length).toBe(2);
   await button(page, "Undo").click();
   await play(page, 0, 0, 15);
   await expect(stones(page)).toHaveCount(1);
-  answer();
+  waiting[1]?.();
   await expect(hint).toBeEnabled();
   await expect(page.getByTestId("hint")).toHaveCount(0);
 });

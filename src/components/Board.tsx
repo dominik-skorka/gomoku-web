@@ -238,6 +238,7 @@ export function Board({ grid, turn, last, winLine, hint, onPlay, onStart = null,
           />
         ) : (
           <circle
+            data-testid="hint"
             className="svg-pulse"
             cx={x(hint.col)}
             cy={x(hint.row)}
