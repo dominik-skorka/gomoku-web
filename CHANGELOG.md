@@ -2,6 +2,25 @@
 
 What changes for users of the page, newest version first. A version has a section `## X.Y.Z - YYYY-MM-DD`, written by the pull request that releases it; its text becomes the text of the [GitHub Release](https://github.com/dominik-skorka/gomoku-web/releases). Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.0 - 2027-01-02
+
+Incompatible change for those who run the page:
+
+- The page needs the server [gomoku-rs 0.4.0](https://github.com/dominik-skorka/gomoku-rs/releases/tag/v0.4.0) or later: every request for a move now has the field `win_length`, which older servers refuse ([#106](https://github.com/dominik-skorka/gomoku-web/pull/106)).
+
+New:
+
+- Tic Tac Toe on a 3x3 board, chosen with a switch above the board: for two people or against the computer, at the levels Easy, Medium and Hard. Hard never loses. Each of the two games is kept while the page is open, and a Tic Tac Toe game can be saved and loaded too ([#105](https://github.com/dominik-skorka/gomoku-web/pull/105), [#106](https://github.com/dominik-skorka/gomoku-web/pull/106)).
+- A second look of the board, a grid with X and O. The button for the theme now opens the menu "Appearance", with the theme and the look of the board; the wooden board stays the default. Tic Tac Toe always has the grid ([#101](https://github.com/dominik-skorka/gomoku-web/pull/101), [#105](https://github.com/dominik-skorka/gomoku-web/pull/105)).
+- The language menu shows flags ([#96](https://github.com/dominik-skorka/gomoku-web/pull/96)).
+
+Changed:
+
+- "Master" in the page's default levels plays with the engine of "Hard" and looks 10 moves ahead. Its hint in "New game" says so. A "Master" changed in the browser keeps its settings, and a website with a `levels-v1.json` of its own keeps its levels ([#99](https://github.com/dominik-skorka/gomoku-web/pull/99)).
+- "About" says only "Server" if the page has a single server ([#97](https://github.com/dominik-skorka/gomoku-web/pull/97)).
+
+Internal: rules for contributors ([#94](https://github.com/dominik-skorka/gomoku-web/pull/94), [#98](https://github.com/dominik-skorka/gomoku-web/pull/98)).
+
 ## 0.6.0 - 2026-12-31
 
 Incompatible changes for those who run the page:
