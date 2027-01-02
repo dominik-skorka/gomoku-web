@@ -1,5 +1,10 @@
+minimumReleaseAgeExclude:
+  - js-yaml@4.4.1
 # @redocly/openapi-core 1 (through openapi-typescript, which generates the API
-# types) asks for exactly 7.0.6, which has GHSA-vm7h-wv5r-wjv6.  Remove this
+# types) asks for exactly these versions with known vulnerabilities:
+# https-proxy-agent 7.0.6 (GHSA-vm7h-wv5r-wjv6) and js-yaml 4.3.3
+# (GHSA-crgq-37j7-w85h, GHSA-g2q5-q47w-mgwf, GHSA-82pm-4f9v-ffh7).  Remove this
 # with openapi-typescript, which gets no more updates (deprecated on npm).
 overrides:
   "@redocly/openapi-core@1>https-proxy-agent": 7.0.7
+  "@redocly/openapi-core@1>js-yaml": 4.4.1
