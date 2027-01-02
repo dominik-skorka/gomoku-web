@@ -1,6 +1,6 @@
 import type { EngineBuild, EngineMove } from "../api/client";
-import { engineOf, type Level, levelById, levelText, serverOf } from "./levels";
-import { TIC_TAC_TOE } from "./modes";
+import { engineOf, type Level, levelOf, levelText, serverOf } from "./levels";
+import { type GameMode, gameModeOf, TIC_TAC_TOE } from "./modes";
 import {
   BLACK,
   type Cell,
@@ -212,8 +212,8 @@ function player(p: Json): RecordedPlayer {
  * file, if it still fits; no level here is taken for it, since one of the
  * same name may play differently by now.
  */
-function suggestedSide(p: RecordedPlayer): SideSettings {
-  return { kind: p.kind, preset: p.kind === "engine" ? "" : levelById("").id };
+function suggestedSide(p: RecordedPlayer, mode: GameMode): SideSettings {
+  return { kind: p.kind, preset: p.kind === "engine" ? "" : levelOf(mode, "").id };
 }
 
 function recordedOutcome(raw: unknown, line: Outcome | null, full: boolean): Outcome | null {
@@ -285,8 +285,9 @@ function parse(text: string): LoadedGame {
     if (line) win = { kind: "win", winner: stone, line };
   });
 
+  const mode = gameModeOf({ size });
   return {
-    settings: { size, winLength, black: suggestedSide(black.last), white: suggestedSide(white.last) },
+    settings: { size, winLength, black: suggestedSide(black.last, mode), white: suggestedSide(white.last, mode) },
     players: { black: black.last, white: white.last },
     startedAt: time(raw.started_at),
     endedAt: (raw.ended_at ?? null) === null ? null : time(raw.ended_at),

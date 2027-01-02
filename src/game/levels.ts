@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { type ApiConfig, apiServers, config } from "../lib/config";
 import { type LevelText, t } from "../lib/i18n";
 import { type ShippedLevel, type ShippedLevels, shipped } from "../lib/shippedLevels";
+import type { GameMode } from "./modes";
 
 /**
  * Difficulty levels in use: the shipped levels (`levels-v1.json`) with
@@ -28,6 +29,28 @@ export interface OwnLevel extends LevelChange {
   readonly id: string;
   readonly label: string;
 }
+
+/** The engine of tic-tac-toe, which plays nothing else. */
+export const TIC_TAC_TOE_BRAIN = "tictactoe";
+
+/**
+ * The levels of tic-tac-toe.  They belong to the page: `levels-v1.json` and the
+ * Level settings dialog are about gomoku.  Their ids differ from those of
+ * gomoku, so an id alone says which level plays.
+ */
+export const TIC_TAC_TOE_LEVELS: readonly Level[] = ["easy", "medium", "hard"].map((level) => ({
+  id: `tictactoe-${level}`,
+  brain: TIC_TAC_TOE_BRAIN,
+  overrides: { strength: level },
+}));
+
+/** What plays a mode unless the player chose: in tic-tac-toe not the level that nobody can beat. */
+export const defaultLevel = (mode: GameMode): string =>
+  mode === "tictactoe" ? "tictactoe-medium" : shipped.defaultLevel;
+
+/** Gives the hints of a mode. */
+export const hintLevel = (mode: GameMode): Level =>
+  levelById(mode === "tictactoe" ? "tictactoe-hard" : shipped.defaultLevel);
 
 const KEY = "gomoku.levels";
 const OWN_KEY = "gomoku.ownLevels";
@@ -245,8 +268,10 @@ export function levels(): readonly Level[] {
   return [...shipped.levels.map((l) => ({ ...l, ...changed[l.id] })), ...ownLevels()];
 }
 
-/** A level by id; the default level for an id that is gone. */
+/** A level of any mode by id; the default level of gomoku for an id that is gone. */
 export function levelById(id: string): Level {
+  const ticTacToe = TIC_TAC_TOE_LEVELS.find((l) => l.id === id);
+  if (ticTacToe) return ticTacToe;
   const all = levels();
   return all.find((l) => l.id === id) ?? all.find((l) => l.id === shipped.defaultLevel) ?? (all[0] as Level);
 }
@@ -254,6 +279,12 @@ export function levelById(id: string): Level {
 /** What an engine plays with: as the file of a loaded game says, or its level as it is now. */
 export function engineOf(side: { readonly preset: string; readonly file?: Level }): Level {
   return side.file ?? levelById(side.preset);
+}
+
+/** The level `id` of `mode`; the default one of that mode for an id that is not of it. */
+export function levelOf(mode: GameMode, id: string): Level {
+  if (mode === "gomoku") return levelById(id);
+  return TIC_TAC_TOE_LEVELS.find((l) => l.id === id) ?? levelById(defaultLevel(mode));
 }
 
 /** Re-renders when this browser's level changes do. */

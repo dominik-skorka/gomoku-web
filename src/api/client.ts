@@ -55,6 +55,8 @@ export async function requestMove(
     /** Base URL of the server that plays. */
     apiBase: string;
     grid: Grid;
+    /** Stones in a row that win. */
+    winLength: number;
     sideToMove: Player;
     brain: string;
     overrides?: Record<string, unknown>;
@@ -64,6 +66,7 @@ export async function requestMove(
   const body: components["schemas"]["MoveRequest"] = {
     board: { size: args.grid.length, grid: args.grid.map((row) => [...row]) },
     side_to_move: args.sideToMove,
+    win_length: args.winLength,
     brain: args.brain,
     brain_overrides: args.overrides ?? null,
   };

@@ -142,6 +142,11 @@ describe("loading what was saved", () => {
     for (const text of [toRecording(win), toRecording(win).replace('"medium"', '"own-deleted"')])
       expect(load(text).settings.white).toEqual({ kind: "engine", preset: "" });
   });
+
+  it("proposes a level of tic-tac-toe for people who played it", () => {
+    const person = { kind: "human", preset: "tictactoe-medium" };
+    expect(load(toRecording(threeWin)).settings).toMatchObject({ black: person, white: person });
+  });
 });
 
 describe("who played", () => {

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyGrid } from "../game/rules";
 import type { ApiError, requestMove } from "./client";
 import move from "./fixtures/move.json";
+import ticTacToe from "./fixtures/move-tictactoe.json";
 import rateLimited from "./fixtures/rate-limited.json";
 import settingsRefused from "./fixtures/settings-refused.json";
 
@@ -23,7 +24,7 @@ afterEach(() => vi.unstubAllGlobals());
 const answer = async ({ status, headers, body }: Reply) => {
   const text = typeof body === "string" ? body : JSON.stringify(body);
   vi.stubGlobal("fetch", async () => new Response(text, { status, headers }));
-  return ask({ apiBase: "http://page.test/", grid: emptyGrid(9), sideToMove: 1, brain: "random" });
+  return ask({ apiBase: "http://page.test/", grid: emptyGrid(9), winLength: 5, sideToMove: 1, brain: "random" });
 };
 const problem = (status: number, code: string): Reply => ({ status, body: { title: "", status, detail: "", code } });
 
@@ -31,6 +32,29 @@ describe("a move request", () => {
   it("gives the move and what it was played with", async () => {
     const { settings, engine } = move.body;
     expect(await answer(move)).toMatchObject({ cell: { row: 4, col: 4 }, played: { settings, engine } });
+  });
+
+  it("names the game and the level of tic-tac-toe", async () => {
+    let sent: unknown;
+    vi.stubGlobal("fetch", async (request: Request) => {
+      sent = await request.json();
+      return new Response(JSON.stringify(ticTacToe.body), { status: ticTacToe.status, headers: ticTacToe.headers });
+    });
+    const move = await ask({
+      apiBase: "http://page.test/",
+      grid: emptyGrid(3),
+      winLength: 3,
+      sideToMove: 1,
+      brain: "tictactoe",
+      overrides: { strength: "medium" },
+    });
+    expect(sent).toMatchObject({
+      board: { size: 3 },
+      win_length: 3,
+      brain: "tictactoe",
+      brain_overrides: { strength: "medium" },
+    });
+    expect(move).toMatchObject({ cell: { row: 0, col: 2 }, played: { settings: { strength: "medium" } } });
   });
 
   it("says how long to wait when the limit is used up", async () => {
