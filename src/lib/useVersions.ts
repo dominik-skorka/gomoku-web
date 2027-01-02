@@ -41,7 +41,8 @@ export function useVersions(open: boolean) {
     ...servers.map(({ label }, i) => {
       const engine = engines[i];
       const running = waiting || !engine?.data || engine.isFetching ? "asking" : engine.data;
-      return aboutRow(label ? t.aboutServer(label) : t.aboutOnlyServer, running, manifest);
+      // A name only tells several servers apart.
+      return aboutRow(servers.length > 1 ? t.aboutServer(label) : t.aboutOnlyServer, running, manifest);
     }),
   ];
   // Compared only with an answer about the manifest: until then nothing differs.
