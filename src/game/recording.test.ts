@@ -249,8 +249,14 @@ describe("who played", () => {
   });
 
   it("writes web-played-on.json", async () => {
-    const s = move(move(playOn(unfinished, master, human), [7, 3], { ...python, settings: { depth: 5 } }), [8, 3]);
-    await expect(toRecording(s)).toMatchFileSnapshot("fixtures/web-played-on.json");
+    // gomoku reads a copy of this file: it keeps its engine when the shipped Master gets another one.
+    setLevelChange("master", { brain: "threat", overrides: {} });
+    try {
+      const s = move(move(playOn(unfinished, master, human), [7, 3], { ...python, settings: { depth: 5 } }), [8, 3]);
+      await expect(toRecording(s)).toMatchFileSnapshot("fixtures/web-played-on.json");
+    } finally {
+      setLevelChange("master", null);
+    }
   });
 
   it("reads a build that it does not understand as not known", () => {
