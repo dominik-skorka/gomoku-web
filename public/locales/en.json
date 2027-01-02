@@ -211,7 +211,7 @@
     },
     "tictactoe-medium": {
       "label": "Medium",
-      "description": "wins or blocks"
+      "description": "guards lines"
     },
     "tictactoe-hard": {
       "label": "Hard",

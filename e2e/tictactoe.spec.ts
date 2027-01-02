@@ -63,7 +63,7 @@ test("tic-tac-toe: against Medium unless chosen; every level can be chosen for X
   const level = side(page, "O").getByLabel("Difficulty");
   await expect(level.locator("option")).toHaveText([
     "Easy · plays at random",
-    "Medium · wins or blocks",
+    "Medium · guards lines",
     "Hard · never loses",
   ]);
   await expect(level).toHaveValue("tictactoe-medium");
@@ -159,4 +159,23 @@ test("tic-tac-toe: its engine is not offered in the levels of gomoku", async ({ 
   const engine = page.getByRole("dialog").getByLabel("Algorithm");
   await expect(engine.locator("option", { hasText: "negamax" })).toHaveCount(1);
   await expect(engine.locator("option", { hasText: "tictactoe" })).toHaveCount(0);
+});
+
+test("tic-tac-toe: a saved level of another game does not play it", async ({ page }) => {
+  await page.addInitScript(() => {
+    const engine = { kind: "engine", preset: "hard" };
+    localStorage.setItem("gomoku.settings.tictactoe", JSON.stringify({ size: 15, black: engine, white: engine }));
+  });
+  const asked = await open(page, [[1, 1]]); // biome-ignore format: one line
+  await button(page, "New game").click();
+  await expect(side(page, "X").getByLabel("Difficulty")).toHaveValue("tictactoe-medium");
+  await side(page, "O").getByText("Human", { exact: true }).click();
+  await start(page);
+  await expect(stones(page)).toHaveCount(1);
+  expect(asked.at(-1)).toMatchObject({
+    board: { size: 3 },
+    win_length: 3,
+    brain: "tictactoe",
+    brain_overrides: { strength: "medium" },
+  });
 });

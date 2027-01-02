@@ -211,7 +211,7 @@
     },
     "tictactoe-medium": {
       "label": "Średni",
-      "description": "wygrywa lub blokuje"
+      "description": "pilnuje linii"
     },
     "tictactoe-hard": {
       "label": "Trudny",
